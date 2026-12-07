@@ -1,0 +1,13 @@
+[package]
+name = "save_engine"
+description = "Pure SAVE.BIN generator/parser for Journey (2012). Port of Arckoor's JourneySaveParserHtml editor logic."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+
+[dev-dependencies]
+sha2 = "0.10"
