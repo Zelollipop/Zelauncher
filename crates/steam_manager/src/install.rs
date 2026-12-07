@@ -185,6 +185,21 @@ fn game_in_library(library: &Path) -> Option<GameInstall> {
     })
 }
 
+/// Build id of the Journey installed at `game_dir`, read from its library's app manifest
+/// (`<steamapps>/common/<installdir>` → `<steamapps>/appmanifest_638230.acf`). `None` when the
+/// folder is not in a Steam library or the manifest names another folder.
+pub fn game_build_id(game_dir: &Path) -> Option<String> {
+    let steamapps = game_dir.parent()?.parent()?;
+    let manifest = Vdf::read_file(&steamapps.join(format!("appmanifest_{APP_ID}.acf"))).ok()?;
+    let state = manifest.get("AppState")?;
+    let installdir = state.str_at(&["installdir"]).unwrap_or("Journey");
+    let name = game_dir.file_name()?.to_str()?;
+    if !name.eq_ignore_ascii_case(installdir) {
+        return None;
+    }
+    state.str_at(&["buildid"]).map(str::to_owned)
+}
+
 /// A single, normal path component (no separators, `.`/`..`, drive or root).
 pub(crate) fn is_plain_component(s: &str) -> bool {
     let mut comps = Path::new(s).components();

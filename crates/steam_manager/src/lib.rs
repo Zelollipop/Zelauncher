@@ -23,7 +23,8 @@ pub mod vdf;
 pub use accounts::{ActiveSource, SteamAccount, active_account, find_accounts};
 pub use env::{HostEnv, Os, WindowsRegistry};
 pub use install::{
-    GameInstall, InstallKind, SteamInstall, find_game, find_installs, libraries, validate_game_dir,
+    GameInstall, InstallKind, SteamInstall, find_game, find_installs, game_build_id, libraries,
+    validate_game_dir,
 };
 pub use launch::{LaunchCommand, LaunchMethod, is_journey_running, launch, launch_plan, steam_uri};
 pub use saves::{

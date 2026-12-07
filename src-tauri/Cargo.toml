@@ -1,0 +1,29 @@
+[package]
+name = "zelauncher"
+description = "Zelauncher_v2: a lightweight local launcher for Journey."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+rust-version.workspace = true
+default-run = "zelauncher"
+
+[lib]
+name = "zelauncher_lib"
+crate-type = ["rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+safe_fs = { path = "../crates/safe_fs" }
+save_engine = { path = "../crates/save_engine" }
+steam_manager = { path = "../crates/steam_manager" }
+robe_manager = { path = "../crates/robe_manager" }
+
+[dev-dependencies]
+tempfile = "3"

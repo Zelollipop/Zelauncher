@@ -170,3 +170,25 @@ fn windows_registry_path_and_local_appdata() {
             .ends_with("AppData/Local/Annapurna Interactive/Journey/Steam")
     );
 }
+
+#[test]
+fn build_id_of_a_hand_picked_game_folder() {
+    let f = Fake::new();
+    f.game("lib", "Journey", "5289039");
+    let dir = f.p("lib/steamapps/common/Journey");
+    assert_eq!(
+        steam_manager::game_build_id(&dir).as_deref(),
+        Some("5289039")
+    );
+    // A copy outside a library, or a folder the manifest does not name, has no build id.
+    f.mkdir("elsewhere/Journey");
+    assert_eq!(
+        steam_manager::game_build_id(&f.p("elsewhere/Journey")),
+        None
+    );
+    f.mkdir("lib/steamapps/common/Other");
+    assert_eq!(
+        steam_manager::game_build_id(&f.p("lib/steamapps/common/Other")),
+        None
+    );
+}

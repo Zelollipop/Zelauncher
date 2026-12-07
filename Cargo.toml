@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/safe_fs", "crates/save_engine", "crates/steam_manager", "crates/robe_manager"]
+members = ["crates/safe_fs", "crates/save_engine", "crates/steam_manager", "crates/robe_manager", "src-tauri"]
 
 [workspace.package]
 version = "0.1.0"

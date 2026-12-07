@@ -1,0 +1,26 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "The main window may call exactly the launcher's own commands. No plugin or core API is exposed to the UI: dialogs, files and processes are handled in Rust.",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "allow-app-info",
+    "allow-get-state",
+    "allow-detect",
+    "allow-check-game-dir",
+    "allow-check-save-dir",
+    "allow-pick-game-dir",
+    "allow-pick-save-dir",
+    "allow-complete-setup",
+    "allow-set-game-dir",
+    "allow-account-add",
+    "allow-account-update",
+    "allow-account-remove",
+    "allow-account-select",
+    "allow-set-preferences",
+    "allow-levels",
+    "allow-export-save"
+  ]
+}
