@@ -1,0 +1,17 @@
+[package]
+name = "robe_manager"
+description = "Vanilla texture backup, custom robe import/validation and texture swapping for Journey."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+safe_fs = { path = "../safe_fs" }
+flate2 = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[dev-dependencies]
+tempfile = "3"

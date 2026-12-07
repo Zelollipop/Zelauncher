@@ -1,0 +1,242 @@
+{
+  "Data/Textures/Bin/ClothPlayerAtlasMask1ClothPlayerAtlasMask1.dds": {
+    "size": 699180,
+    "sha256": "3b37d5ab67f2e0044ee69da7b1962678834a016eb239138243a10b7f277c3d04"
+  },
+  "Data/Textures/Bin/ClothPlayerAtlasMask1ClothPlayerAtlasMask1.dds.D3D11x64": {
+    "size": 701829,
+    "sha256": "12404627f0fd12dd69aecb96cbcc9bde4da333772b721156c428754c9a390855"
+  },
+  "Data/Textures/Bin/ClothPlayerAtlasMask3ClothPlayerAtlasMask3.dds": {
+    "size": 699180,
+    "sha256": "23e709b094066822f43436c83228c2df25d49ae20626e8493c30923c65110530"
+  },
+  "Data/Textures/Bin/ClothPlayerAtlasMask3ClothPlayerAtlasMask3.dds.D3D11x64": {
+    "size": 701829,
+    "sha256": "321b1a4aba96325d699aad9f2f37b4f3fadf8368131254554ca533cd4d02518e"
+  },
+  "Data/Textures/Bin/ClothPlayerAtlasMask5ClothPlayerAtlasMask5.dds": {
+    "size": 699180,
+    "sha256": "d24f06fe13b4badf84d46e68f2ace0055a136c361b58d8b75260cd6d0818637d"
+  },
+  "Data/Textures/Bin/ClothPlayerAtlasMask5ClothPlayerAtlasMask5.dds.D3D11x64": {
+    "size": 701829,
+    "sha256": "b2b03d62c694179c121e90427ea6707bc1f341dfe53309010a8592eb4d68b51e"
+  },
+  "Data/Textures/Bin/ClothPlayerAtlasMask6ClothPlayerAtlasMask6.dds": {
+    "size": 699180,
+    "sha256": "dcc6f646a8870f9995cffff0b2c582ab821a8eaecc9c78e52e0adc4f1cbb3119"
+  },
+  "Data/Textures/Bin/ClothPlayerAtlasMask6ClothPlayerAtlasMask6.dds.D3D11x64": {
+    "size": 701829,
+    "sha256": "ced934e6a8a93a7b5d93cd04a16de3a331eef5d0034e5bfdbba7c1a3d27a24ee"
+  },
+  "Data/Textures/Bin/ClothPlayerAtlasRed0ClothPlayerAtlasRed0.dds": {
+    "size": 1398236,
+    "sha256": "feb1a9ad3266a9d2aaee928346e5e14d10fc16acefead6a4e42e5f399fe6bf58"
+  },
+  "Data/Textures/Bin/ClothPlayerAtlasRed0ClothPlayerAtlasRed0.dds.D3D11x64": {
+    "size": 1400885,
+    "sha256": "a54ceeb77584626f5edf2f71fd8a37abd119a0c4ed7514dee352f336da1f8fab"
+  },
+  "Data/Textures/Bin/ClothPlayerAtlasRed1ClothPlayerAtlasRed1.dds": {
+    "size": 1398236,
+    "sha256": "230460a13294e64cbf395e4075a65ef77647eba15acbb7481e0b359356481dd7"
+  },
+  "Data/Textures/Bin/ClothPlayerAtlasRed1ClothPlayerAtlasRed1.dds.D3D11x64": {
+    "size": 1400885,
+    "sha256": "79378916ea83afa988614578b9b5fbe6527cf02e19f476ab80dc9404f324e554"
+  },
+  "Data/Textures/Bin/ClothPlayerAtlasRed2ClothPlayerAtlasRed2.dds": {
+    "size": 1398236,
+    "sha256": "e8dca36c5772c697bf85c3a64c165bcea1c0de235a4df65ef6f3dc0beabd5da6"
+  },
+  "Data/Textures/Bin/ClothPlayerAtlasRed2ClothPlayerAtlasRed2.dds.D3D11x64": {
+    "size": 1400885,
+    "sha256": "2ffa3d6d417921b3bc7afd77432c6ba29d84eb97d5c61dea365c7d8ba6f16ba8"
+  },
+  "Data/Textures/Bin/ClothPlayerAtlasRed3ClothPlayerAtlasRed3.dds": {
+    "size": 1398236,
+    "sha256": "9bea356a15a3e7717cd0b458d873446888eeb2166d40bf9e9167767f3e3f1e5a"
+  },
+  "Data/Textures/Bin/ClothPlayerAtlasRed3ClothPlayerAtlasRed3.dds.D3D11x64": {
+    "size": 1400885,
+    "sha256": "ea1cfc7530a7200440c882ffa7c00728bdbe9580541e368a72995e85092ea5e0"
+  },
+  "Data/Textures/Bin/ClothPlayerAtlasRedGlow0ClothPlayerAtlasRedGlow0.dds": {
+    "size": 1398236,
+    "sha256": "c7aa62050226d63f4eb03a76ede1732b95b65f3784907ccf127ef7dfd930f928"
+  },
+  "Data/Textures/Bin/ClothPlayerAtlasRedGlow0ClothPlayerAtlasRedGlow0.dds.D3D11x64": {
+    "size": 1400893,
+    "sha256": "1255e437222cdadac4b90e8b2e97a64d689bf44db463048c2158364de47e2cfa"
+  },
+  "Data/Textures/Bin/ClothPlayerAtlasRedGlow1ClothPlayerAtlasRedGlow1.dds": {
+    "size": 1398236,
+    "sha256": "03c10ef3a36c013b174a758ab431da5fd1141cc1feb73941fdf73d5bc0c8f5bc"
+  },
+  "Data/Textures/Bin/ClothPlayerAtlasRedGlow1ClothPlayerAtlasRedGlow1.dds.D3D11x64": {
+    "size": 1400893,
+    "sha256": "6e81906e204de851a8b4089187bc3c95a73b647b9d2150f94ea01ae4eba1de36"
+  },
+  "Data/Textures/Bin/ClothPlayerAtlasRedGlow2ClothPlayerAtlasRedGlow2.dds": {
+    "size": 1398236,
+    "sha256": "6e0927719f21089c661b73167c0643d208fe2233e39f5cc2ae3e09f5564b82b5"
+  },
+  "Data/Textures/Bin/ClothPlayerAtlasRedGlow2ClothPlayerAtlasRedGlow2.dds.D3D11x64": {
+    "size": 1400893,
+    "sha256": "dcf43fa0881807d37ed95728de3b1611f815bddd0d67c7bb3543ce1c3dfd1c4a"
+  },
+  "Data/Textures/Bin/ClothPlayerAtlasRedGlow3ClothPlayerAtlasRedGlow3.dds": {
+    "size": 1398236,
+    "sha256": "d288d06cbfce75c6def31e572583f5f3227e4e48a6b7b0174048dda1b18061b7"
+  },
+  "Data/Textures/Bin/ClothPlayerAtlasRedGlow3ClothPlayerAtlasRedGlow3.dds.D3D11x64": {
+    "size": 1400893,
+    "sha256": "bb428a27ece82b2903a6fdccb2c8caef97bb2e1b8aecaa0e8a0425359ee40e29"
+  },
+  "Data/Textures/Bin/ClothPlayerAtlasWhite1ClothPlayerAtlasWhite1.dds": {
+    "size": 1398236,
+    "sha256": "2d14dbc40578886f665b3a50d4b5420fd3c34658a8a76cd5addb035d132f7e76"
+  },
+  "Data/Textures/Bin/ClothPlayerAtlasWhite1ClothPlayerAtlasWhite1.dds.D3D11x64": {
+    "size": 1400885,
+    "sha256": "eeb5ede60ede7d2908d33d6293e2118b98176311b970233e647944577099c449"
+  },
+  "Data/Textures/Bin/ClothPlayerAtlasWhite2ClothPlayerAtlasWhite2.dds": {
+    "size": 1398236,
+    "sha256": "064bb6fd340510f09578f5b3cfa2b15ba041dc474cd4d160a762ab29407ce27b"
+  },
+  "Data/Textures/Bin/ClothPlayerAtlasWhite2ClothPlayerAtlasWhite2.dds.D3D11x64": {
+    "size": 1400885,
+    "sha256": "033e1c213d5207eb7059f01c3c0590e5f7e115b5464ed1d01a4f01e5c69cfa7a"
+  },
+  "Data/Textures/Bin/ClothPlayerAtlasWhite3ClothPlayerAtlasWhite3.dds": {
+    "size": 1398236,
+    "sha256": "5b743774d983f21ff15ae89221cba786f0ebbcd58f30fd239e5d20a07a8b2590"
+  },
+  "Data/Textures/Bin/ClothPlayerAtlasWhite3ClothPlayerAtlasWhite3.dds.D3D11x64": {
+    "size": 1400885,
+    "sha256": "1a973c3bd665dcc507a8f214286387326a0cba9c07aff35c0f3caa9c45b56ada"
+  },
+  "Data/Textures/Bin/ClothPlayerAtlasWhiteGlow1ClothPlayerAtlasWhiteGlow1.dds": {
+    "size": 1398236,
+    "sha256": "671e9ef71663a33c39e78812d7b15e922e9331a36815075731718b03c85fec8b"
+  },
+  "Data/Textures/Bin/ClothPlayerAtlasWhiteGlow1ClothPlayerAtlasWhiteGlow1.dds.D3D11x64": {
+    "size": 1400893,
+    "sha256": "ab84de3481d1d005d2a939f0da98c86dd20811c50b954f01488d6032e799aa21"
+  },
+  "Data/Textures/Bin/ClothPlayerAtlasWhiteGlow2ClothPlayerAtlasWhiteGlow2.dds": {
+    "size": 1398236,
+    "sha256": "622c4dc87ca52f626215b93d20cb1270556da398d210b55e4fe9b0d93bc9f2ef"
+  },
+  "Data/Textures/Bin/ClothPlayerAtlasWhiteGlow2ClothPlayerAtlasWhiteGlow2.dds.D3D11x64": {
+    "size": 1400893,
+    "sha256": "94522cbac0703b77a003e6de1399373b324ec30dd46d72f6cf4780159504cf26"
+  },
+  "Data/Textures/Bin/ClothPlayerAtlasWhiteGlow3ClothPlayerAtlasWhiteGlow3.dds": {
+    "size": 1398236,
+    "sha256": "57f50b5d2aee10b979ff551206b088bc809348fae28e7afe07a15e6e05828278"
+  },
+  "Data/Textures/Bin/ClothPlayerAtlasWhiteGlow3ClothPlayerAtlasWhiteGlow3.dds.D3D11x64": {
+    "size": 1400893,
+    "sha256": "32a8ddb2f07d33c73ccc68b1b19d508f9df5758d5cc64e1c9b6aa9bbc7305b6e"
+  },
+  "Data/Textures/Bin/ClothPlayerScarfClothPlayerScarf.dds": {
+    "size": 5592540,
+    "sha256": "64bc3cb0c64048f80be2612beb7788a573847c262cc7170356799a737a9e3537"
+  },
+  "Data/Textures/Bin/ClothPlayerScarfClothPlayerScarf.dds.D3D11x64": {
+    "size": 5595181,
+    "sha256": "925451a846aee849cbecfb7770ef387d6eb7103ef8a54cb5de4837f6a5817ee1"
+  },
+  "Data/Textures/Bin/ClothPlayerScarfFilledClothPlayerScarfFilled.dds": {
+    "size": 5592540,
+    "sha256": "99ec7bf5afec68472b92caffacc8574ef500f3fc75373b221d7166ada80f8448"
+  },
+  "Data/Textures/Bin/ClothPlayerScarfFilledClothPlayerScarfFilled.dds.D3D11x64": {
+    "size": 5595189,
+    "sha256": "578a6314e7a0822d8543ad5dc2d12211cb07fffc438bb941074ea94237afb11b"
+  },
+  "Data/Textures/Bin/ClothPlayerScarfGlowClothPlayerScarfGlow.dds": {
+    "size": 5592540,
+    "sha256": "85d3e805dbbff940bdde29ea84481cbb31f7a48740654752154de8ff0a8e5a9d"
+  },
+  "Data/Textures/Bin/ClothPlayerScarfGlowClothPlayerScarfGlow.dds.D3D11x64": {
+    "size": 5595189,
+    "sha256": "ca866106f5a31be9602f7cbab415c869551301aaeb9919d34d54ae99f535bd2c"
+  },
+  "Data/Textures/Bin/ClothPlayerScarfGlowFilledClothPlayerScarfGlowFilled.dds": {
+    "size": 5592540,
+    "sha256": "9f2f501d8d6d082b3fe031d422038d209bc39c6e8b03d8e28801ae18e2faa353"
+  },
+  "Data/Textures/Bin/ClothPlayerScarfGlowFilledClothPlayerScarfGlowFilled.dds.D3D11x64": {
+    "size": 5595197,
+    "sha256": "0ed79f43d76f4f6d3bde2275032e63c8301a61ff130f5f9654c96ffc5672145f"
+  },
+  "Data/Textures/Bin/ClothPlayerScarfMaskClothPlayerScarfMask.dds": {
+    "size": 2796348,
+    "sha256": "efb0eb1f8d8009def9ff9f2da45f80a39d6bd7c5517ff1482033887bff6c5a3c"
+  },
+  "Data/Textures/Bin/ClothPlayerScarfMaskClothPlayerScarfMask.dds.D3D11x64": {
+    "size": 2798997,
+    "sha256": "704cad2759caec7a28e156535426b986951cd76b450e2906e1ea466ac56112fa"
+  },
+  "Data/Textures/Bin/NinjaClothNinja.dds": {
+    "size": 1398248,
+    "sha256": "6d8e5cdda846677a55d16c2a614ef33829baaa5326937efc65584d3d51c2bed2"
+  },
+  "Data/Textures/Bin/NinjaClothNinja.dds.D3D11x64": {
+    "size": 1400872,
+    "sha256": "e7e01b971882d8117d9b2f2a0dcf1cf6ecb64417a6fea0f9cc38b5b3e45ee389"
+  },
+  "Data/Textures/Bin/NinjaGlowClothNinjaGlow.dds": {
+    "size": 1398248,
+    "sha256": "7e5414b6d2652725f9f4d21e8210901a02afd82a5f853a4c6d9708688a52993f"
+  },
+  "Data/Textures/Bin/NinjaGlowClothNinjaGlow.dds.D3D11x64": {
+    "size": 1400880,
+    "sha256": "37f0319b84f45d14d4cd4f8eacaa53a9a04f7df3abc5666ddddd1b7dbf767cc9"
+  },
+  "Data/Textures/Bin/NinjaMaskClothNinjaMask.dds": {
+    "size": 5592532,
+    "sha256": "451b0a977a92ccd977b3690583cc6947971575613fb78bea684c1091fc1ddcdb"
+  },
+  "Data/Textures/Bin/NinjaMaskClothNinjaMask.dds.D3D11x64": {
+    "size": 5595165,
+    "sha256": "f408885cc4157eda3f7339c3586e95a4d29e20cb0c0fd0a2df8da2e3ed493981"
+  },
+  "Data/Textures/Bin/NinjaWhiteClothNinjaWhite.dds": {
+    "size": 1398248,
+    "sha256": "9952a84f389afa4016ae8032a8074c735de2ab6769c1ba901217fa8bd7aa9f88"
+  },
+  "Data/Textures/Bin/NinjaWhiteClothNinjaWhite.dds.D3D11x64": {
+    "size": 1400880,
+    "sha256": "18fe5776aa422a46293aed3e3c8cfbc6af99ea96b98baf321ad8d03a45a895d8"
+  },
+  "Data/Textures/Bin/NinjaWhiteGlowClothNinjaWhiteGlow.dds": {
+    "size": 1398248,
+    "sha256": "fe4e493b538d8cb0c93b7f14207be7e7c40249e6afe8ab7c134cab09fb06289e"
+  },
+  "Data/Textures/Bin/NinjaWhiteGlowClothNinjaWhiteGlow.dds.D3D11x64": {
+    "size": 1400888,
+    "sha256": "5ecc7a6e1036ff6fc1aed18497d6ed21d1b1ebdb0cd203c07308efae79c56994"
+  },
+  "Data/Wads/ClothGlow_54149.Phyre.D3D11x64.gz": {
+    "size": 7812033,
+    "sha256": "352885167b09e6aee3979c39ae5fb7792bc15d6d8e3dc43935d5297390de2086"
+  },
+  "Data/Wads/ClothMask_35391.Phyre.D3D11x64.gz": {
+    "size": 2172035,
+    "sha256": "d896437829f6213214f1310ce3af9f043a060e8161b2f2bab254fe872301bac7"
+  },
+  "Data/Wads/Cloth_45151.Phyre.D3D11x64.gz": {
+    "size": 8036148,
+    "sha256": "54e17ac1e1f7b418381c7d640a066e9b5efdf9e9111c3e850ccd92f8740c9cc8"
+  },
+  "Data/Wads/Ninja_13775.Phyre.D3D11x64.gz": {
+    "size": 3433748,
+    "sha256": "0c29b7abb99328a726696a1b7b13d2758f9ef2c3e33b0250d18a0cf27e82e9ea"
+  }
+}

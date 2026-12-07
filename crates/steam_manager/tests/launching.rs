@@ -7,6 +7,7 @@ use steam_manager::launch::journey_in_proc;
 use steam_manager::{Error, LaunchMethod, find_installs, launch, launch_plan, steam_uri};
 
 const NATIVE: &str = "home/.local/share/Steam";
+#[cfg(unix)]
 const FLATPAK: &str = "home/.var/app/com.valvesoftware.Steam/.local/share/Steam";
 
 #[test]

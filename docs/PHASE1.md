@@ -80,6 +80,9 @@ Full binary format is documented in [`SAVE_FORMAT.md`](SAVE_FORMAT.md). Key poin
 → Custom robes need no Phyre encoder: validate user `.dds` (exact dimensions/format/mips/size as vanilla), splice
 pixels after the vanilla wrapper header, repack the tar in the original member order, gzip, atomic write.
 
+> **M3 correction:** this holds for Galaxy's files. In *vanilla*, the loose `.dds` pixels differ from the wad pixels, so the
+> backup stores loose `.dds` verbatim (see `docs/ROBES.md`).
+
 **Galaxy only modifies:** `ClothPlayerAtlasWhite1-3` + `…WhiteGlow1-3` (White tiers 2–4), `ClothPlayerScarf*` (5),
 `Ninja*` (5, incl. `NinjaMask` which has *no* loose `.dds` in Galaxy). Red robe atlases are untouched vanilla.
 
@@ -147,6 +150,6 @@ Zelauncher_v2/
 6. **Launch** — `steam://rungameid/638230` via system opener (no shell); Flatpak: `flatpak run com.valvesoftware.Steam`;
    direct `Journey.exe` only on Windows; `.url` as last fallback.
 7. **Which textures the game loads** — wads vs loose `.dds` vs loose `.dds.D3D11x64`; back up all three sets.
-8. **Galaxy quirks** — `NinjaMask` modified without loose `.dds`; white-only robe; ship its wads verbatim.
+8. **Galaxy quirks** — `NinjaMask` modified without loose `.dds`; white-only robe; ship it as a robe package (M3: rebuilt tars are byte-identical to Galaxy's).
 9. **Game updates / verify files** — detect via stored hashes + `appmanifest` buildid; re-capture vanilla backup.
 10. **Running game** — detect `Journey.exe` before writing saves/textures.
