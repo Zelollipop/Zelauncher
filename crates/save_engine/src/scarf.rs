@@ -21,7 +21,7 @@ pub const WHITE_BONUS: u8 = 6;
 /// Maximum scarf length possible when entering `level` with `color` robe, given the save's
 /// lifetime symbol counter (`0x20`). Same computation as `ScarfSelect.vue`'s recommendation.
 pub fn max_scarf_at_level_start(level: Level, color: RobeColor, lifetime_symbols: u32) -> Scarf {
-    let row = if lifetime_symbols % 2 == 0 {
+    let row = if lifetime_symbols.is_multiple_of(2) {
         &RED_EVEN
     } else {
         &RED_ODD
