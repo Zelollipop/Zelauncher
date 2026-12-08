@@ -8,6 +8,7 @@ import { wrap } from "../../util";
 import { theme } from "../../theme";
 import EditorLayout from "./Layout.vue";
 import RobeCloth from "./RobeCloth.vue";
+import RobeGrid from "./RobeGrid.vue";
 
 const curtainsAvailable = ref(true);
 const robe = computed(() => store.save.robe);
@@ -39,22 +40,24 @@ function changeRobe(mode: number) {
   <div class="button-container">
     <div :class="theme.background + ' cursorPointer button'" @click="changeRobe(2)">Toggle Color</div>
   </div>
+  <RobeGrid />
 </template>
 
 <style scoped>
 .title {
   display: flex;
   justify-content: center;
-  margin-bottom: 2vh;
+  margin-bottom: 1.5vh;
 }
 
+/* Smaller than Arckoor's 40vh so the robe grid fits underneath (as RobeCloth). */
 .robe {
-  width: 20vh;
-  height: 40vh;
+  width: 15vh;
+  height: 30vh;
 }
 
 .button-container {
-  margin-top: 3vh;
+  margin: 1.5vh 0;
   display: flex;
   justify-content: center;
   align-items: center;

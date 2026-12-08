@@ -27,7 +27,8 @@ export interface Config {
   active_account: string | null;
   save: SaveChoice;
   save_mode: SaveMode;
-  robe: string | null;
+  robe_red: string | null; // custom robe for the red robe (null = original)
+  robe_white: string | null;
 }
 
 export interface StateView {
@@ -42,6 +43,7 @@ export interface AppInfo {
   license: string;
   config_dir: string;
   data_dir: string;
+  custom_titlebar: boolean;
 }
 
 export interface DetectedAccount {
@@ -82,6 +84,52 @@ export interface ExportResult {
   scarf_reachable: boolean;
 }
 
+export interface RobeView {
+  id: string;
+  name: string;
+  author: string | null;
+  bundled: boolean;
+  red: boolean; // shown with the red robe
+  white: boolean; // shown with the white robe
+  icon_red: string; // data URL
+  icon_white: string;
+  custom_icon: boolean;
+  textures: number;
+}
+
+export interface RobeList {
+  robes: RobeView[];
+  broken: { folder: string; error: string }[];
+  original_icons: { red: string; white: string } | null;
+  warnings: string[];
+}
+
+export interface Finding {
+  file: string;
+  texture: string | null;
+  status: "used" | "unchanged" | "ignored" | "error";
+  note: string | null;
+}
+
+export interface ImportReport {
+  source: string;
+  findings: Finding[];
+  usable: number;
+  suggested_name: string;
+  icon: string | null;
+  red: boolean;
+  white: boolean;
+}
+
+export interface VanillaStatus {
+  build_id: string | null;
+  present: boolean;
+  verified: boolean;
+  dir: string | null;
+  known_build: boolean;
+  message: string;
+}
+
 export const api = {
   appInfo: () => invoke<AppInfo>("app_info"),
   getState: () => invoke<StateView>("get_state"),
@@ -101,12 +149,42 @@ export const api = {
     invoke<Config>("set_preferences", { prefs }),
   levels: () => invoke<LevelInfo[]>("levels"),
   exportSave: (save: SaveChoice) => invoke<ExportResult | null>("export_save", { save }),
+  robesList: () => invoke<RobeList>("robes_list"),
+  robeSelect: (color: RobeColor, id: string | null) => invoke<Config>("robe_select", { color, id }),
+  robeImportPick: (kind: "folder" | "files", allowUnknown = false) =>
+    invoke<ImportReport | null>("robe_import_pick", { kind, allowUnknown }),
+  robeImportIcon: (clear = false) => invoke<string | null>("robe_import_icon", { clear }),
+  robeImportCommit: (name: string, author: string) => invoke<string>("robe_import_commit", { name, author }),
+  robeImportCancel: () => invoke<void>("robe_import_cancel"),
+  robeSetIcon: (id: string) => invoke<boolean>("robe_set_icon", { id }),
+  robeResetIcon: (id: string) => invoke<void>("robe_reset_icon", { id }),
+  robeRename: (id: string, name: string, author: string) => invoke<void>("robe_rename", { id, name, author }),
+  robeDelete: (id: string) => invoke<Config>("robe_delete", { id }),
+  vanillaStatus: (verify = false) => invoke<VanillaStatus>("vanilla_status", { verify }),
+  vanillaBackup: (allowUnknown = false) => invoke<VanillaStatus>("vanilla_backup", { allowUnknown }),
+  vanillaRestore: (force = false) => invoke<number>("vanilla_restore", { force }),
+  windowMinimize: () => invoke<void>("window_minimize"),
+  windowToggleMaximize: () => invoke<void>("window_toggle_maximize"),
+  windowClose: () => invoke<void>("window_close"),
+  windowDrag: () => invoke<void>("window_drag"),
 };
+
+/** Shown wherever users choose their own robe picture. */
+export const ICON_GUIDELINES = [
+  "Square PNG, JPEG or WebP, 256×256 recommended (64–1024 px accepted), at most 2 MB.",
+  "A transparent background works best (PNG/WebP), with the robe centred and about 10 % margin.",
+  "Shown at about 96 px, so avoid fine detail and text.",
+];
 
 /** Error text from a rejected command (Rust errors arrive as plain strings). */
 export function errorText(e: unknown): string {
   return typeof e === "string" ? e : e instanceof Error ? e.message : String(e);
 }
+
+export type RobeColor = "red" | "white";
+
+/** A robe's icon for the given colour. */
+export const robeIcon = (r: RobeView, color: RobeColor) => (color === "white" ? r.icon_white : r.icon_red);
 
 /** Robe raw value → color/tier, as in save_engine (0–3 red 1–4, 4–6 white 2–4). */
 export function robeInfo(raw: number): { color: "red" | "white"; tier: number } {

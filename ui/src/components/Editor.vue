@@ -12,7 +12,9 @@ import EditorScarfSelect from "./editor/ScarfSelect.vue";
 import EditorSymbolSelect from "./editor/SymbolSelect.vue";
 
 // Screenshot aid: VITE_ZL_START_VIEW=level|robe|scarf|symbol opens that selector (unset in normal builds).
-const START = ["level", "robe", "scarf", "symbol"].indexOf(import.meta.env.VITE_ZL_START_VIEW ?? "");
+// `import` opens the robe screen with the import wizard.
+const START_NAME = import.meta.env.VITE_ZL_START_VIEW === "import" ? "robe" : import.meta.env.VITE_ZL_START_VIEW;
+const START = ["level", "robe", "scarf", "symbol"].indexOf(START_NAME ?? "");
 const active = ref<number | null>(START >= 0 ? START : null);
 const status = ref<{ text: string; kind: "ok" | "bad" } | null>(null);
 
@@ -107,7 +109,7 @@ async function exportSave() {
   display: flex;
   flex-direction: column;
   align-items: center;
-  height: 100vh;
+  height: calc(100vh - var(--titlebar));
   min-height: 520px;
   padding: max(70px, 10vh) 0 6vh;
   font-size: var(--font-size--heading);

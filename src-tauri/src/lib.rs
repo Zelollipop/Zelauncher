@@ -10,6 +10,7 @@
 pub mod commands;
 pub mod config;
 pub mod dirs;
+pub mod robes;
 pub mod service;
 
 /// Names of all commands, shared by `build.rs` (permissions) and the handler.
@@ -30,6 +31,23 @@ pub const COMMANDS: &[&str] = &[
     "set_preferences",
     "levels",
     "export_save",
+    "robes_list",
+    "robe_select",
+    "robe_import_pick",
+    "robe_import_icon",
+    "robe_import_commit",
+    "robe_import_cancel",
+    "robe_set_icon",
+    "robe_reset_icon",
+    "robe_rename",
+    "robe_delete",
+    "vanilla_status",
+    "vanilla_backup",
+    "vanilla_restore",
+    "window_minimize",
+    "window_toggle_maximize",
+    "window_close",
+    "window_drag",
 ];
 
 /// Start the app.
@@ -39,11 +57,40 @@ pub fn run() {
         std::process::exit(1);
     };
     let (config, warning) = config::Config::load(&dirs.config_file());
+    let data_dir = dirs.data.clone();
     let state = commands::AppState::new(dirs, config, warning.into_iter().collect());
 
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(state)
+        .setup(move |app| {
+            use tauri::Manager;
+            // Installed apps: the bundle's resource folder. Development builds run from `target/`,
+            // where Tauri's resource copy is not reliable, so they read `resources/robes` directly.
+            let dev = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../resources/robes");
+            let resources = app
+                .path()
+                .resource_dir()
+                .ok()
+                .map(|d| d.join("robes"))
+                .filter(|d| d.is_dir())
+                .or_else(|| dev.is_dir().then_some(dev));
+            let lib = robes::RobeLib::new(&data_dir, resources).map_err(|e| e.0);
+            app.manage(commands::Robes(lib));
+            if commands::CUSTOM_TITLEBAR
+                && let Some(w) = app.get_webview_window("main")
+            {
+                let _ = w.set_decorations(false);
+            }
+            // Unpack the bundled robes in the background so the robe screen opens quickly.
+            let handle = app.handle().clone();
+            std::thread::spawn(move || {
+                if let Ok(lib) = &handle.state::<commands::Robes>().0 {
+                    lib.ensure_bundled();
+                }
+            });
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             commands::app_info,
             commands::get_state,
@@ -61,6 +108,23 @@ pub fn run() {
             commands::set_preferences,
             commands::levels,
             commands::export_save,
+            commands::robes_list,
+            commands::robe_select,
+            commands::robe_import_pick,
+            commands::robe_import_icon,
+            commands::robe_import_commit,
+            commands::robe_import_cancel,
+            commands::robe_set_icon,
+            commands::robe_reset_icon,
+            commands::robe_rename,
+            commands::robe_delete,
+            commands::vanilla_status,
+            commands::vanilla_backup,
+            commands::vanilla_restore,
+            commands::window_minimize,
+            commands::window_toggle_maximize,
+            commands::window_close,
+            commands::window_drag,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Zelauncher");

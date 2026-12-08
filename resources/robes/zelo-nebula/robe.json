@@ -1,0 +1,56 @@
+{
+  "format": 1,
+  "id": "zelo-nebula",
+  "name": "Zelo Nebula",
+  "author": "Alastor, re-edited by TofuRabbit",
+  "textures": {
+    "ClothPlayerAtlasWhite1": {
+      "sha256": "23792421abc2827cf1578438916574c5a6a6ec82ea10facb83ad2d92475c0bc8"
+    },
+    "ClothPlayerAtlasWhite2": {
+      "sha256": "6d37440663a653ef9b6a1462af564c482e52369d8f96a758c8cbb8b76d1ab5de"
+    },
+    "ClothPlayerAtlasWhite3": {
+      "sha256": "170e481aa39fe3af331b187b01f92e85243439338fb2cbd4420b01aa5f31cc65"
+    },
+    "ClothPlayerAtlasWhiteGlow1": {
+      "sha256": "10fd880b8be4b93d48e8fa1e182608fbaa337250dde85a4d9f7a482373b2228d"
+    },
+    "ClothPlayerAtlasWhiteGlow2": {
+      "sha256": "610f61908cdbb4ce68004560ebace317cd8c74e0eef27552cc9a50eccd8564f2"
+    },
+    "ClothPlayerAtlasWhiteGlow3": {
+      "sha256": "49767b34a9f640c33c761d0414575338f535621b0ac42f9103bce542480c7fcf"
+    },
+    "ClothPlayerScarf": {
+      "sha256": "c289ef0c862b83c0c2e1d9fdd67f66bd6a51571d59f0bd8560b6b3273d5cb9c0"
+    },
+    "ClothPlayerScarfFilled": {
+      "sha256": "7989ccc8be0477874c68f4b377a23130f1b22a44b547bee2e6e63607160e6ee1"
+    },
+    "ClothPlayerScarfGlow": {
+      "sha256": "1d47a02391899d079be203e123de159953ddc95a3c26d758ec39e891e6252f44"
+    },
+    "ClothPlayerScarfGlowFilled": {
+      "sha256": "38152b8eaea2d9d30bcfae0d2903ec025360049dfd766cdb38300fb437d349d1"
+    },
+    "ClothPlayerScarfMask": {
+      "sha256": "859ac307447760df0fd267c31ab7d2cbb89ce5eec00fbe344b0c4ce8a21456b2"
+    },
+    "Ninja": {
+      "sha256": "db5c3d8ed588bec0c6380b3371d5b7351244d4df5e6fd9def92506ce910f8b93"
+    },
+    "NinjaGlow": {
+      "sha256": "510e87ab0a8f58b1374ee17692aaeb30a91e7c07be57558736113d168d65407e"
+    },
+    "NinjaMask": {
+      "sha256": "21f2475e1d23d94aea5c93c33b0469fc7ba44ebbcdbff1711ca40f90decc4b2b"
+    },
+    "NinjaWhite": {
+      "sha256": "64edc3ebd67162fd91024e7b4c6a658d2bf9aa630e9eebb513e75ba5ac339063"
+    },
+    "NinjaWhiteGlow": {
+      "sha256": "af56fa456f53aefce9df5f0eee62d84675f0b845d98370afa30235e16c4890ef"
+    }
+  }
+}

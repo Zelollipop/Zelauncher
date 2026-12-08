@@ -36,6 +36,7 @@
     "category": "Game",
     "license": "GPL-3.0-only",
     "shortDescription": "Local launcher for Journey",
-    "longDescription": "Generates Journey save files on the fly, swaps robe textures with verified backups and handles several Steam accounts. Save editor design by arckoor (JourneySaveParserHtml)."
+    "longDescription": "Generates Journey save files on the fly, swaps robe textures with verified backups and handles several Steam accounts. Save editor design by arckoor (JourneySaveParserHtml).",
+    "resources": { "../resources/robes/": "robes/" }
   }
 }

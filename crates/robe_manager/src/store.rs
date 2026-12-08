@@ -3,9 +3,10 @@
 use std::path::{Path, PathBuf};
 
 use crate::Error;
+use crate::icon::{IconKind, validate_icon};
 use crate::robe::{
-    Robe, RobeDraft, pixels_from_dds_files, pixels_from_mod_folder, slugify, valid_id,
-    write_package,
+    Pixels, Robe, RobeDraft, clean_text, pixels_from_dds_files, pixels_from_mod_folder, slugify,
+    valid_id, write_package,
 };
 use crate::vanilla::VanillaData;
 
@@ -124,7 +125,25 @@ impl RobeStore {
         )
     }
 
-    /// Add a robe from a mod folder (Galaxy layout). Returns the robe and warnings.
+    /// Add a robe from pixels already checked by an inspection (the import wizard).
+    pub fn add_from_pixels(
+        &self,
+        vanilla: &VanillaData,
+        draft: &RobeDraft,
+        pixels: &Pixels,
+    ) -> Result<Robe, Error> {
+        write_package(
+            &self.user_dir,
+            &self.unique_id(&draft.name),
+            draft,
+            vanilla,
+            pixels,
+            false,
+        )
+    }
+
+    /// Add a robe from a mod folder (see [`crate::robe::inspect_mod_folder`]). Returns the robe
+    /// and warnings.
     pub fn add_from_mod_folder(
         &self,
         vanilla: &VanillaData,
@@ -158,6 +177,72 @@ impl RobeStore {
             )));
         }
         std::fs::remove_dir_all(&canon).map_err(|e| Error::io(&canon, e))
+    }
+
+    /// Change a user robe's name and author (bundled robes keep theirs: it carries the credit).
+    pub fn update_meta(&self, id: &str, name: &str, author: &str) -> Result<Robe, Error> {
+        let robe = self.get(id)?;
+        if robe.builtin {
+            return Err(Error::Builtin(id.to_owned()));
+        }
+        let mut m = robe.manifest.clone();
+        m.name = clean_text("name", name, 64, true)?.expect("required");
+        m.author = clean_text("author", author, 64, false)?;
+        let p = robe.dir.join("robe.json");
+        safe_fs::atomic_write(&p, &serde_json::to_vec_pretty(&m).expect("serializable"))
+            .map_err(|e| Error::io(&p, e))?;
+        Robe::load(&robe.dir, false)
+    }
+
+    /// Folder holding a robe's custom icon: the package folder for user robes, and
+    /// `<user dir>/.icons/<id>` for bundled ones (the resource folder is never written).
+    fn icon_dir(&self, robe: &Robe) -> PathBuf {
+        if robe.builtin {
+            self.user_dir.join(".icons").join(robe.id())
+        } else {
+            self.user_dir.join(robe.id())
+        }
+    }
+
+    /// The user's own icon for a robe, if set and still valid.
+    pub fn custom_icon(&self, robe: &Robe) -> Option<(IconKind, Vec<u8>)> {
+        let dir = self.icon_dir(robe);
+        ["png", "jpg", "webp"].iter().find_map(|ext| {
+            let bytes = safe_fs::read_capped(&dir.join(format!("icon.{ext}")), 4 << 20).ok()?;
+            let (kind, _, _) = validate_icon(&bytes).ok()?;
+            (kind.ext() == *ext).then_some((kind, bytes))
+        })
+    }
+
+    /// Set a robe's icon (checked by [`validate_icon`]); replaces any earlier one.
+    pub fn set_icon(&self, id: &str, bytes: &[u8]) -> Result<IconKind, Error> {
+        let robe = self.get(id)?;
+        let (kind, _, _) = validate_icon(bytes)?;
+        let dir = self.icon_dir(&robe);
+        std::fs::create_dir_all(&dir).map_err(|e| Error::io(&dir, e))?;
+        let p = dir.join(format!("icon.{}", kind.ext()));
+        safe_fs::atomic_write(&p, bytes).map_err(|e| Error::io(&p, e))?;
+        for ext in ["png", "jpg", "webp"] {
+            if ext != kind.ext() {
+                let _ = std::fs::remove_file(dir.join(format!("icon.{ext}")));
+            }
+        }
+        Ok(kind)
+    }
+
+    /// Go back to the rendered icon.
+    pub fn reset_icon(&self, id: &str) -> Result<(), Error> {
+        let robe = self.get(id)?;
+        let dir = self.icon_dir(&robe);
+        for ext in ["png", "jpg", "webp"] {
+            let p = dir.join(format!("icon.{ext}"));
+            match std::fs::remove_file(&p) {
+                Ok(()) => {}
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                Err(e) => return Err(Error::io(&p, e)),
+            }
+        }
+        Ok(())
     }
 
     /// Package a bundled robe at build time (developer tooling): writes into the builtin folder.

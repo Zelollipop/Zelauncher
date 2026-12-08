@@ -353,6 +353,53 @@ impl VanillaBackup {
         })
     }
 
+    /// One texture as the game uses it: the vanilla DDS header with the pixels from its wad (not
+    /// the loose `.dds`, whose pixels differ). Reads only that wad and that header, each checked
+    /// against the manifest, so it is much lighter than [`VanillaBackup::load`].
+    pub fn game_texture(&self, slot: &Slot) -> Result<Vec<u8>, Error> {
+        let m = &self.manifest;
+        let check = |rel: &str, bytes: &[u8]| -> Result<(), Error> {
+            match m.files.get(rel) {
+                Some(rec)
+                    if rec.size == bytes.len() as u64
+                        && rec.sha256 == safe_fs::sha256_hex(bytes) =>
+                {
+                    Ok(())
+                }
+                _ => Err(Error::BackupCorrupt(format!(
+                    "{rel} does not match its recorded hash"
+                ))),
+            }
+        };
+        let layout = m
+            .slots
+            .get(slot.id)
+            .ok_or_else(|| Error::BackupCorrupt(format!("manifest lacks slot {}", slot.id)))?;
+        let p = self.dir.join("wads").join(slot.wad.file_name());
+        let gz = safe_fs::read_capped(&p, MAX_GAME_FILE).map_err(|e| Error::io(&p, e))?;
+        check(&slot.wad.rel_path(), &gz)?;
+        let w = wad::Wad::from_gz(&gz).map_err(|e| Error::BackupCorrupt(e.to_string()))?;
+        let wrapped = w
+            .data(&slot.member())
+            .ok_or_else(|| Error::BackupCorrupt(format!("missing {}", slot.member())))?;
+        let p = self.dir.join("dds").join(format!("{}.dds", slot.id));
+        let dds = safe_fs::read_capped(&p, MAX_GAME_FILE).map_err(|e| Error::io(&p, e))?;
+        check(&slot.dds_rel(), &dds)?;
+        if wrapped.len() != layout.wrapper_header_len + layout.data_len
+            || dds.len() < layout.dds_header_len
+        {
+            return Err(Error::BackupCorrupt(format!(
+                "layout mismatch for {}",
+                slot.id
+            )));
+        }
+        Ok([
+            &dds[..layout.dds_header_len],
+            &wrapped[layout.wrapper_header_len..],
+        ]
+        .concat())
+    }
+
     /// Load into memory and verify **every** original file can be reproduced exactly.
     pub fn load(&self) -> Result<VanillaData, Error> {
         let m = &self.manifest;

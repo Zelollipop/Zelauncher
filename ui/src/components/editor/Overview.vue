@@ -3,17 +3,19 @@
 // robe, the number, the glyph) with its category in small type underneath.
 import { computed } from "vue";
 import { theme } from "../../theme";
-import { store, levelName } from "../../store";
-import { robeInfo } from "../../api";
+import { store, levelName, activeRobe, robeColor } from "../../store";
+import { robeIcon, robeInfo } from "../../api";
 import { levelArt, levelIcons, robeIcons } from "../../images";
 
 const emit = defineEmits<{ enable: [i: number] }>();
 
 const level = computed(() => store.save.level);
 const levelText = computed(() => `${level.value} - ${levelName(level.value)}`);
+const custom = computed(() => activeRobe());
 const robeText = computed(() => {
   const r = robeInfo(store.save.robe);
-  return `${r.color === "red" ? "Red" : "White"} Robe, Tier ${r.tier}`;
+  const base = `${r.color === "red" ? "Red" : "White"} Robe, Tier ${r.tier}`;
+  return custom.value ? `${base} · ${custom.value.name}` : base;
 });
 const glyph = computed(() => String.fromCharCode(0xf101 + store.save.symbol));
 </script>
@@ -32,8 +34,10 @@ const glyph = computed(() => String.fromCharCode(0xf101 + store.save.symbol));
     </div>
 
     <div :class="theme.background + ' block cursorPointer'" :title="robeText" @click="emit('enable', 1)">
-      <div class="value">
+      <div class="value robeValue">
         <img class="icon" :src="robeIcons[store.save.robe]" :alt="robeText" @dragstart.prevent />
+        <!-- Custom robe textures: a small mark with the robe's icon. -->
+        <img v-if="custom" class="badge" :src="robeIcon(custom, robeColor())" alt="" @dragstart.prevent />
       </div>
       <span class="label">Robe Select</span>
     </div>
@@ -85,6 +89,20 @@ const glyph = computed(() => String.fromCharCode(0xf101 + store.save.symbol));
   display: block;
   object-fit: cover;
   border-radius: 8px;
+}
+
+.robeValue {
+  position: relative;
+}
+
+.badge {
+  position: absolute;
+  right: calc(var(--icon) * -0.28);
+  bottom: calc(var(--icon) * -0.12);
+  width: calc(var(--icon) * 0.5);
+  height: calc(var(--icon) * 0.5);
+  object-fit: contain;
+  filter: drop-shadow(0 0 3px #0008);
 }
 
 .number {

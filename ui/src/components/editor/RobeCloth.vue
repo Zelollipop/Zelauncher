@@ -102,8 +102,9 @@ onBeforeUnmount(() => {
 <style scoped>
 .cloth {
   position: relative;
-  width: 20vh;
-  height: 40vh;
+  /* 30vh instead of Arckoor's 40vh, so the robe grid fits underneath. */
+  width: calc(var(--cloth-h, 30vh) / 2);
+  height: var(--cloth-h, 30vh);
 }
 
 /* The canvas is larger than the plane so the waving cloth is never clipped. */
@@ -114,8 +115,8 @@ onBeforeUnmount(() => {
 }
 
 .plane {
-  width: 20vh;
-  height: 40vh;
+  width: calc(var(--cloth-h, 30vh) / 2);
+  height: var(--cloth-h, 30vh);
 }
 
 img {

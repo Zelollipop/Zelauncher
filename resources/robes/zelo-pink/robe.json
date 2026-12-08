@@ -1,0 +1,59 @@
+{
+  "format": 1,
+  "id": "zelo-pink",
+  "name": "Zelo Pink",
+  "author": "Purplemist4, re-edited by TofuRabbit",
+  "textures": {
+    "ClothPlayerAtlasMask6": {
+      "sha256": "dcc6f646a8870f9995cffff0b2c582ab821a8eaecc9c78e52e0adc4f1cbb3119"
+    },
+    "ClothPlayerAtlasWhite1": {
+      "sha256": "25d237587ccd5a6c22d6f0c7eb323bd0d505e0fb2d8b22adf4545effac78d589"
+    },
+    "ClothPlayerAtlasWhite2": {
+      "sha256": "b1dcc2dd73035bb76aa882cd8639bb42e7f4a8e5c61bc44c0f6a25dd4439e48a"
+    },
+    "ClothPlayerAtlasWhite3": {
+      "sha256": "ea1e72cf4c9bc2ecd0705dad20b10a9ee352f0ba08c720a6f86460cfb4f5095b"
+    },
+    "ClothPlayerAtlasWhiteGlow1": {
+      "sha256": "bd35b28fe991b9e800dcb02987af240a23a4b05572eed791da988ecd5940996d"
+    },
+    "ClothPlayerAtlasWhiteGlow2": {
+      "sha256": "65596dfb924e24c82c8e902a8dba1d1e1b10c56b125bcaeea48ce0bbda40dfee"
+    },
+    "ClothPlayerAtlasWhiteGlow3": {
+      "sha256": "c871af983c66e714d80048fdc9159437a2ca8409b25367c99a1ccf4026e8dcf3"
+    },
+    "ClothPlayerScarf": {
+      "sha256": "8d856ec1cf6c3647228c0c8750c9e74ce433f347e004b55099e43f5da4c2f49e"
+    },
+    "ClothPlayerScarfFilled": {
+      "sha256": "31b49bd11f6d3dbd424d86341e51518863f29de90942380f6fab9da6e602b39a"
+    },
+    "ClothPlayerScarfGlow": {
+      "sha256": "39a99ad64a2ef1bff729736291afba05a94ad616a244d3237170a3096515e1ad"
+    },
+    "ClothPlayerScarfGlowFilled": {
+      "sha256": "e68411c068438e4d7bb2cd8273efe9f57ccd4f76fa5c3f10bf2bb696ee6c112a"
+    },
+    "ClothPlayerScarfMask": {
+      "sha256": "5b8770ca058b3e6ec5fbff83e752c99f21879a00468a73c41ea52b0aaf420267"
+    },
+    "Ninja": {
+      "sha256": "8c8d0ecbfa14e382b6c070312b22c26139e764a108436b78873bf0aa6a136cf0"
+    },
+    "NinjaGlow": {
+      "sha256": "3bb444e14bd92dec24754b64f388ccf42a1e61737f335e4e308847f33da715a5"
+    },
+    "NinjaMask": {
+      "sha256": "eb7442d2dd1c0422345f8898ba9cf1baf887426fac786afccaada8cee9dc9ca2"
+    },
+    "NinjaWhite": {
+      "sha256": "7dcfb10859c24c55851471fa86e745dbba59e3eccd68a8081f8fc57b5c0ec548"
+    },
+    "NinjaWhiteGlow": {
+      "sha256": "0767a061738c1b1ecc01a87169339c7cb8f56ae7c883324b9db5d70730e8ffec"
+    }
+  }
+}

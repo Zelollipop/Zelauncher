@@ -11,7 +11,8 @@
 
 **Finding (M3):** in vanilla, the loose `.dds` pixels are *not* the same as the wad pixels
 (25–50 % of bytes differ for every slot). They look like source art next to the cooked textures. So the backup
-stores the loose `.dds` files as they are and does not try to derive them. In Galaxy, all three copies agree.
+stores the loose `.dds` files as they are and does not try to derive them. In the bundled robe mods (Zelo Nebula,
+Zelo Pink), all three copies agree.
 
 Total: 60 files (4 wads + 28 + 28), about 139 MB.
 
@@ -43,19 +44,57 @@ To regenerate known hashes for a new build, run this read-only command:
 ```
 <robes>/<id>/robe.json            {format: 1, id, name, author?, description?, preview?, textures{slot: {sha256}}}
 <robes>/<id>/textures/<slot>.dds  vanilla DDS header + new pixels
-<robes>/<id>/preview.(png|jpg|webp)
+<robes>/<id>/preview.(png|jpg|webp)   optional, shipped with the package
+<robes>/<id>/icon.(png|jpg|webp)      optional, the user's own icon (not hashed, not part of the content)
 ```
 - `id`: `[a-z0-9-]{1,48}`. It must equal the folder name and is derived from the display name (`slugify`, made unique).
+  Renaming a robe changes its name and author only, never its id.
 - Texture paths come from the slot table, never from JSON. Unknown slot ids and hash mismatches mark the package as
   broken; the UI lists it as an error.
 - The preview is checked by magic bytes (PNG, JPEG, WebP; ≤ 8 MB). SVG is refused.
-- Bundled robes live in the app's resource folder and cannot be deleted. User robes are in `<data dir>/robes`.
-  The store refuses folder setups where the two overlap each other or the backup.
+- Bundled robes are unpacked into their own cache folder and cannot be renamed or deleted. User robes are in
+  `<data dir>/robes`. The store refuses folder setups where the two overlap each other or the backup.
+
+### Robe colours
+A robe is *for the red robe* if it replaces a red-robe atlas (`ClothPlayerAtlasRed0–3` or their glows) or the red
+character's body and face (`Ninja`, `NinjaGlow`); *for the white robe* if it replaces a white-robe atlas
+(`ClothPlayerAtlasWhite1–3` or glows) or the white character (`NinjaWhite`, `NinjaWhiteGlow`); and for both if it only
+replaces textures both colours share (scarf, robe masks, `NinjaMask`) (`Robe::colors`). The app keeps one choice per colour
+(`robe_red`, `robe_white`), so a white-robe mod's scarf is never installed for a red-robe run: launching (M7) applies
+the robe chosen for the colour of the save being played. The grid only lists the robes for the current colour.
+Zelo Nebula and Zelo Pink are for both colours. Both restyle the white robe, and both also draw a grin on the red
+character's face in `Ninja` (Pink: a toothy smile; Nebula: a grin and white eyes). Pink also changes the alpha of
+`ClothPlayerAtlasMask6` very slightly (most pixels by less than 16/255; no visible effect reported).
+
+### Icons (`icon.rs`)
+- **Rendered:** a 256×256 PNG of a hooded robe silhouette (like the original Zelauncher's robe icons) dressed in the
+  left half of a robe atlas: plain cloth at the top, the hem pattern (atlas x ≈ 360–512: triangles and bands) at the
+  bottom, running across the robe. Each robe has a red and a white icon:
+  - cloth: the robe's own atlas for that colour (Red0–3 / White1–3), else the original one (`ClothPlayerAtlasRed0` /
+    `ClothPlayerAtlasWhite1`), else, for robes that change no atlas at all, the other colour's atlas or a plain colour;
+  - face: the robe's own `Ninja` / `NinjaWhite`, else the original one. The face sits at the same place in both
+    textures (x ≈ 384–634, y ≈ 680–870 of 2048×1024) and is stored upside down (eyes below the mouth).
+  The original textures come from the vanilla backup (`VanillaBackup::game_texture`: wad pixels with the DDS header,
+  each file checked against the manifest; the loose `.dds` files have different pixels and even a different layout).
+  Before a backup exists, the plain robe colours and a drawn face are used, and the Original tile shows the old
+  Zelauncher pictures. Uncompressed 32-bit and DXT1 textures are decoded (top mip only). The output depends only on
+  the textures (tested), and the app caches it per content key, colour and backup.
+- **Custom:** `RobeStore::set_icon` / `reset_icon`. Accepted: PNG, JPEG or WebP by magic bytes (never SVG), ≤ 2 MB,
+  64–1024 px, square within 2 %. User robes keep it next to the manifest; bundled robes keep it in
+  `<data dir>/robes/.icons/<id>/` (dot folders are not listed as robes), never in the app's resources.
+- Guidelines shown to users: square PNG, JPEG or WebP, 256×256 recommended, ≤ 2 MB; transparent background with the
+  robe centred and about 10 % margin; shown at about 96 px, so no fine detail or text.
 
 ### Import
-- **DDS files** (wizard): one `.dds` per chosen slot. Each must match the vanilla shape exactly: width, height,
-  depth, mips, cube flags, FourCC/DX10 format, bit count and masks, data size. The header is normalised to vanilla.
-- **Mod folder** (Galaxy layout: `Wads/` + `Textures-bin/`, or `Data/Wads` + `Data/Textures/Bin`):
+The wizard *inspects* its input first (`inspect_mod_folder`, `inspect_dds_files`) and shows one line per file:
+used, unchanged (same as the original), ignored (with the reason) or refused (with the reason). It keeps whatever is
+usable; if nothing is, the import is refused with the first reason. The strict API (`add_from_mod_folder`,
+`add_from_dds`) refuses the whole input if any file is refused.
+- **DDS files:** each must match the vanilla shape exactly: width, height, depth, mips, cube flags, FourCC/DX10
+  format, bit count and masks, data size. The header is normalised to vanilla. Picked files are matched to slots by
+  file name (`ClothPlayerAtlasWhite1ClothPlayerAtlasWhite1.dds`).
+- **Mod folder:** wads in `Wads/` or `Data/Wads/`; loose textures in `Textures-bin/`, `Textures/Bin/` (Zelo Pink) or
+  `Data/Textures/Bin/`.
   - Wads must have exactly the same members and sizes as vanilla.
   - Only changed player-robe members are taken. Changes to other members are ignored with a warning.
   - A modified Phyre header is refused.
@@ -74,11 +113,33 @@ To regenerate known hashes for a new build, run this read-only command:
    - for *Original*, every target is checked against the manifest before anything is written.
 5. Each file is written atomically only if its hash differs, then read back and verified. The state file is written last.
 
-**Galaxy parity (real data):** the tars rebuilt from the Galaxy import are byte-identical to Galaxy's own wads after
-decompression. The gzip bytes differ only because of compression settings. Run:
+**Mod parity (real data):** for both Zelo Nebula and Zelo Pink, every loose texture is read and agrees with the
+mod's wads, and the tars rebuilt from the import are byte-identical to the mod's own wads after decompression (the
+gzip bytes differ only because of compression settings). Run:
 `cargo test -p robe_manager --test real_data -- --ignored` (read-only; uses a temp dir).
 
-## Bundled Galaxy
-`cargo run -p robe_manager --example build_galaxy -- <Journey dir> 5289039 ../Galaxy <out dir> galaxy Galaxy [author]`
-produces a 43 MB package (16 textures, including `NinjaMask`, which only the wad changes). It is **not committed**
-until Galaxy's licence and author are confirmed.
+## Bundled robes (`bundled.rs`)
+| id | Name | Source folder | Author (manifest) | Textures | Packed |
+|---|---|---|---|---|---|
+| `zelo-nebula` | Zelo Nebula | `../Zelo_Nebula/` | Alastor, re-edited by TofuRabbit | 16 | 6.1 MB |
+| `zelo-pink` | Zelo Pink | `../Zelo_Pink/` | Purplemist4, re-edited by TofuRabbit | 17 | 4.6 MB |
+
+Shipped as Tauri resources (`resources/robes/` → `<resources>/robes/`), not in the binary:
+```
+<resources>/robes/<id>/robe.json                    the package manifest, unchanged
+<resources>/robes/<id>/textures/<slot>.dds.lzma     LZMA "alone" stream of textures/<slot>.dds
+```
+A raw package is 43–44 MB. LZMA (preset 9, decoded by `lzma-rust2` with no extra dependencies) packs both robes into
+10.7 MB, against 12 MB with zstd -19 and 15.6 MB with gzip -9. Unpacking runs at about 250 MB/s.
+
+On start, the app unpacks them into `<data dir>/bundled_robes/<id>/` in the background: staged in a dot folder, every
+texture checked against the SHA-256 in `robe.json`, then renamed into place. A cache entry whose `robe.json` differs
+from the resource, or that no longer loads, is rebuilt; entries no longer shipped are removed. A damaged resource is
+reported and skipped.
+
+Packaging (developer tool; reads the game to take a temporary vanilla backup, never writes to it):
+```sh
+cargo run --release -p robe_manager --example build_robe -- <Journey dir> 5289039 ../Zelo_Nebula resources/robes zelo-nebula "Zelo Nebula" "Alastor, re-edited by TofuRabbit"
+cargo run --release -p robe_manager --example build_robe -- <Journey dir> 5289039 ../Zelo_Pink resources/robes zelo-pink "Zelo Pink" "Purplemist4, re-edited by TofuRabbit"
+cargo run -p robe_manager --example render_icons -- <unpacked robes dir> <out dir>   # preview the rendered icons
+```

@@ -24,6 +24,8 @@ safe_fs = { path = "../crates/safe_fs" }
 save_engine = { path = "../crates/save_engine" }
 steam_manager = { path = "../crates/steam_manager" }
 robe_manager = { path = "../crates/robe_manager" }
+base64 = "0.22"
 
 [dev-dependencies]
 tempfile = "3"
+robe_manager = { path = "../crates/robe_manager", features = ["testkit"] }

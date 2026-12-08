@@ -71,7 +71,7 @@ img.open {
 
 .navbar {
   position: fixed;
-  top: 0;
+  top: var(--titlebar);
   left: 0;
   width: 100%;
   z-index: 9999;

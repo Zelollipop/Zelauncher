@@ -66,6 +66,8 @@ pub struct AppInfo {
     license: &'static str,
     config_dir: PathBuf,
     data_dir: PathBuf,
+    /// The UI draws the title bar (the native one is turned off).
+    custom_titlebar: bool,
 }
 
 /// Result of detection.
@@ -97,6 +99,7 @@ pub fn app_info(state: State<'_, AppState>) -> AppInfo {
         license: env!("CARGO_PKG_LICENSE"),
         config_dir: state.dirs.config.clone(),
         data_dir: state.dirs.data.clone(),
+        custom_titlebar: CUSTOM_TITLEBAR,
     }
 }
 
@@ -256,4 +259,266 @@ pub async fn export_save(
         path,
         scarf_reachable: generated.scarf_reachable,
     }))
+}
+
+// ---- Robes (M6) ----
+
+use crate::robes::{ImportReport, ImportSource, RobeLib, RobeList, VanillaStatus};
+
+/// The robe library, or why it could not be opened.
+pub struct Robes(pub Result<RobeLib, String>);
+
+impl Robes {
+    fn lib(&self) -> AppResult<&RobeLib> {
+        self.0.as_ref().map_err(|e| AppError(e.clone()))
+    }
+}
+
+fn game(config: &Config) -> AppResult<(PathBuf, Option<String>)> {
+    let dir = config
+        .game_dir
+        .clone()
+        .ok_or_else(|| AppError("choose the Journey folder in Settings first".into()))?;
+    let build = steam_manager::game_build_id(&dir);
+    Ok((dir, build))
+}
+
+#[tauri::command]
+pub async fn robes_list(
+    state: State<'_, AppState>,
+    robes: State<'_, Robes>,
+) -> AppResult<RobeList> {
+    let build = state
+        .config()
+        .game_dir
+        .as_deref()
+        .and_then(steam_manager::game_build_id);
+    Ok(robes.lib()?.list(build.as_deref()))
+}
+
+/// Choose the robe used with the red (`color == "red"`) or white robe; `None` = the original.
+#[tauri::command]
+pub fn robe_select(
+    state: State<'_, AppState>,
+    robes: State<'_, Robes>,
+    color: String,
+    id: Option<String>,
+) -> AppResult<Config> {
+    let white = match color.as_str() {
+        "red" => false,
+        "white" => true,
+        _ => return Err(AppError(format!("unknown robe colour {color:?}"))),
+    };
+    if let Some(id) = &id {
+        robes.lib()?.check_selectable(id, white)?;
+    }
+    state
+        .update(|c| {
+            *if white {
+                &mut c.robe_white
+            } else {
+                &mut c.robe_red
+            } = id;
+            Ok(())
+        })
+        .map(|(_, c)| c)
+}
+
+/// `kind`: `folder` (a mod folder) or `files` (loose .dds textures).
+#[tauri::command]
+pub async fn robe_import_pick(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    robes: State<'_, Robes>,
+    kind: String,
+    allow_unknown: bool,
+) -> AppResult<Option<ImportReport>> {
+    let lib = robes.lib()?;
+    let (game_dir, build) = game(&state.config())?;
+    let dialog = app.dialog().file();
+    let source = match kind.as_str() {
+        "folder" => dialog
+            .set_title("Choose a robe mod folder")
+            .blocking_pick_folder()
+            .and_then(|p| p.into_path().ok())
+            .map(ImportSource::Folder),
+        "files" => dialog
+            .set_title("Choose robe textures (.dds)")
+            .add_filter("DDS textures", &["dds", "DDS"])
+            .blocking_pick_files()
+            .map(|v| {
+                v.into_iter()
+                    .filter_map(|p| p.into_path().ok())
+                    .collect::<Vec<_>>()
+            })
+            .filter(|v| !v.is_empty())
+            .map(ImportSource::Files),
+        _ => return Err(AppError(format!("unknown import kind {kind:?}"))),
+    };
+    let Some(source) = source else {
+        return Ok(None);
+    };
+    let vanilla = lib.vanilla(&game_dir, build.as_deref(), allow_unknown)?;
+    Ok(Some(lib.import_inspect(vanilla, source)))
+}
+
+fn pick_picture(app: &AppHandle) -> Option<PathBuf> {
+    app.dialog()
+        .file()
+        .set_title("Choose a square picture (PNG, JPEG or WebP)")
+        .add_filter(
+            "Pictures",
+            &["png", "jpg", "jpeg", "webp", "PNG", "JPG", "JPEG", "WEBP"],
+        )
+        .blocking_pick_file()
+        .and_then(|p| p.into_path().ok())
+}
+
+/// Choose (or with `clear`, drop) the picture for the robe being imported. Returns its data URL,
+/// or `None` when cleared or cancelled.
+#[tauri::command]
+pub async fn robe_import_icon(
+    app: AppHandle,
+    robes: State<'_, Robes>,
+    clear: bool,
+) -> AppResult<Option<String>> {
+    let lib = robes.lib()?;
+    if clear {
+        return lib.import_set_icon(None);
+    }
+    let Some(path) = pick_picture(&app) else {
+        return Ok(None);
+    };
+    lib.import_set_icon(Some(crate::robes::read_picture(&path)?))
+}
+
+#[tauri::command]
+pub async fn robe_import_commit(
+    robes: State<'_, Robes>,
+    name: String,
+    author: String,
+) -> AppResult<String> {
+    robes.lib()?.import_commit(&name, &author)
+}
+
+#[tauri::command]
+pub fn robe_import_cancel(robes: State<'_, Robes>) -> AppResult<()> {
+    robes.lib()?.import_cancel();
+    Ok(())
+}
+
+/// Returns `false` when the dialog was cancelled.
+#[tauri::command]
+pub async fn robe_set_icon(app: AppHandle, robes: State<'_, Robes>, id: String) -> AppResult<bool> {
+    let lib = robes.lib()?;
+    let Some(path) = pick_picture(&app) else {
+        return Ok(false);
+    };
+    lib.set_icon(&id, &crate::robes::read_picture(&path)?)?;
+    Ok(true)
+}
+
+#[tauri::command]
+pub fn robe_reset_icon(robes: State<'_, Robes>, id: String) -> AppResult<()> {
+    robes.lib()?.reset_icon(&id)
+}
+
+#[tauri::command]
+pub fn robe_rename(
+    robes: State<'_, Robes>,
+    id: String,
+    name: String,
+    author: String,
+) -> AppResult<()> {
+    robes.lib()?.rename(&id, &name, &author)
+}
+
+#[tauri::command]
+pub fn robe_delete(
+    state: State<'_, AppState>,
+    robes: State<'_, Robes>,
+    id: String,
+) -> AppResult<Config> {
+    robes.lib()?.delete(&id)?;
+    state
+        .update(|c| {
+            for r in [&mut c.robe_red, &mut c.robe_white] {
+                if r.as_deref() == Some(id.as_str()) {
+                    *r = None;
+                }
+            }
+            Ok(())
+        })
+        .map(|(_, c)| c)
+}
+
+#[tauri::command]
+pub async fn vanilla_status(
+    state: State<'_, AppState>,
+    robes: State<'_, Robes>,
+    verify: bool,
+) -> AppResult<VanillaStatus> {
+    let build = state
+        .config()
+        .game_dir
+        .as_deref()
+        .and_then(steam_manager::game_build_id);
+    Ok(robes.lib()?.vanilla_status(build.as_deref(), verify))
+}
+
+/// Back up the original textures now (read-only on the game). Unknown builds need `allow_unknown`.
+#[tauri::command]
+pub async fn vanilla_backup(
+    state: State<'_, AppState>,
+    robes: State<'_, Robes>,
+    allow_unknown: bool,
+) -> AppResult<VanillaStatus> {
+    let lib = robes.lib()?;
+    let (game_dir, build) = game(&state.config())?;
+    lib.vanilla(&game_dir, build.as_deref(), allow_unknown)?;
+    Ok(lib.vanilla_status(build.as_deref(), false))
+}
+
+/// Put the original textures back into the game folder. Returns the number of files written.
+#[tauri::command]
+pub async fn vanilla_restore(
+    state: State<'_, AppState>,
+    robes: State<'_, Robes>,
+    force: bool,
+) -> AppResult<usize> {
+    let (game_dir, build) = game(&state.config())?;
+    robes
+        .lib()?
+        .restore_original(&game_dir, build.as_deref(), force)
+}
+
+// ---- Window (the slim title bar drawn by the UI on Linux) ----
+
+/// Linux draws its own slim title bar: the GTK one is tall and does not match the app.
+pub const CUSTOM_TITLEBAR: bool = cfg!(target_os = "linux");
+
+#[tauri::command]
+pub fn window_minimize(window: tauri::WebviewWindow) -> AppResult<()> {
+    window.minimize().map_err(|e| AppError(e.to_string()))
+}
+
+#[tauri::command]
+pub fn window_toggle_maximize(window: tauri::WebviewWindow) -> AppResult<()> {
+    let r = if window.is_maximized().unwrap_or(false) {
+        window.unmaximize()
+    } else {
+        window.maximize()
+    };
+    r.map_err(|e| AppError(e.to_string()))
+}
+
+#[tauri::command]
+pub fn window_close(window: tauri::WebviewWindow) -> AppResult<()> {
+    window.close().map_err(|e| AppError(e.to_string()))
+}
+
+/// Start moving the window (called on mouse-down in the title bar).
+#[tauri::command]
+pub fn window_drag(window: tauri::WebviewWindow) -> AppResult<()> {
+    window.start_dragging().map_err(|e| AppError(e.to_string()))
 }

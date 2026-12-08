@@ -1,12 +1,13 @@
 // App state shared by the views. The save choice is persisted through the backend (see persist()).
 import { reactive } from "vue";
-import { api, errorText, maxScarf, type Config, type LevelInfo, type SaveChoice } from "./api";
+import { api, errorText, maxScarf, robeInfo, type Config, type LevelInfo, type RobeColor, type RobeList, type SaveChoice } from "./api";
 
 export const store = reactive({
   config: null as Config | null,
   levels: [] as LevelInfo[],
   save: { level: 1, robe: 0, scarf: 7, symbol: 0 } as SaveChoice,
   error: "",
+  robes: null as RobeList | null,
 });
 
 export function setConfig(c: Config) {
@@ -73,4 +74,35 @@ export function setSymbol(symbol: number) {
 
 export function levelName(level: number): string {
   return store.levels.find((l) => l.level === level)?.name ?? `Level ${level}`;
+}
+
+// ---- Custom robes ----
+
+/** Reload the robe library (bundled + user robes, icons). */
+export async function loadRobes() {
+  try {
+    store.robes = await api.robesList();
+  } catch (e) {
+    store.error = errorText(e);
+  }
+}
+
+/** Colour of the robe being built. Custom robes are chosen separately for each colour. */
+export const robeColor = (): RobeColor => robeInfo(store.save.robe).color;
+
+/** Custom robe chosen for a colour (null = the original robe). */
+export function chosenRobe(color: RobeColor = robeColor()) {
+  const id = color === "white" ? store.config?.robe_white : store.config?.robe_red;
+  return id ? (store.robes?.robes.find((r) => r.id === id) ?? null) : null;
+}
+
+/** The custom robe active for the current colour. */
+export const activeRobe = () => chosenRobe();
+
+export async function selectRobe(id: string | null, color: RobeColor = robeColor()) {
+  try {
+    setConfig(await api.robeSelect(color, id));
+  } catch (e) {
+    store.error = errorText(e);
+  }
 }

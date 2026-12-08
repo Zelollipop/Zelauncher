@@ -112,8 +112,10 @@ pub struct Config {
     pub save: SaveChoice,
     /// How saves are written.
     pub save_mode: SaveMode,
-    /// Selected robe id; `None` = the original robe.
-    pub robe: Option<String>,
+    /// Custom robe chosen for the red robe; `None` = the original robe.
+    pub robe_red: Option<String>,
+    /// Custom robe chosen for the white robe; `None` = the original robe.
+    pub robe_white: Option<String>,
 }
 
 impl Default for Config {
@@ -126,7 +128,8 @@ impl Default for Config {
             active_account: None,
             save: SaveChoice::default(),
             save_mode: SaveMode::default(),
-            robe: None,
+            robe_red: None,
+            robe_white: None,
         }
     }
 }
@@ -156,12 +159,12 @@ impl Config {
         if self.save.to_config().is_err() {
             self.save = SaveChoice::default();
         }
-        if self
-            .robe
-            .as_deref()
-            .is_some_and(|r| !robe_manager::robe::valid_id(r))
-        {
-            self.robe = None;
+        for r in [&mut self.robe_red, &mut self.robe_white] {
+            if r.as_deref()
+                .is_some_and(|r| !robe_manager::robe::valid_id(r))
+            {
+                *r = None;
+            }
         }
         if self.game_dir.as_deref().is_some_and(|p| !p.is_absolute()) {
             self.game_dir = None;
@@ -286,7 +289,7 @@ mod tests {
         let p = tmp.path().join("config.json");
         std::fs::write(
             &p,
-            r#"{"save":{"level":12,"robe":0,"scarf":7,"symbol":0},"robe":"../x","game_dir":"rel/dir",
+            r#"{"save":{"level":12,"robe":0,"scarf":7,"symbol":0},"robe_red":"../x","robe_white":"ok-id","game_dir":"rel/dir",
                "accounts":[{"id":"a/b","label":"x"},{"id":"ok","label":"  ","save_dirs":["rel","/abs","/abs"]},
                            {"id":"ok","label":"dup"}],
                "active_account":"gone","unknown_field":true,"level_art":"original"}"#,
@@ -295,7 +298,8 @@ mod tests {
         let (c, warn) = Config::load(&p);
         assert!(warn.is_none());
         assert_eq!(c.save, SaveChoice::default());
-        assert_eq!(c.robe, None);
+        assert_eq!(c.robe_red, None);
+        assert_eq!(c.robe_white.as_deref(), Some("ok-id"));
         assert_eq!(c.game_dir, None);
         assert_eq!(c.accounts.len(), 1);
         assert_eq!(c.accounts[0].label, "ok");

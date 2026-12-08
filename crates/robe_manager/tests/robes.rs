@@ -563,7 +563,7 @@ fn store_folders_must_not_overlap_backup() {
     assert!(matches!(r, Err(Error::Path(_))));
 }
 
-/// Build a Galaxy-style mod folder from member overrides.
+/// Build a mod folder (`Wads/` layout) from member overrides.
 fn mod_folder(env: &Env, name: &str, overrides: &[(&str, Vec<u8>)]) -> PathBuf {
     for w in Wad::ALL {
         let ov = |s: &robe_manager::Slot| {
@@ -594,30 +594,27 @@ fn import_mod_folder() {
     let new_ninja = [phyre_header(ninja), pixels_of(&make_dds(160)).to_vec()].concat();
     let folder = mod_folder(
         &env,
-        "Galaxyish",
+        "Modlike",
         &[(red0.id, new_red0.clone()), (ninja.id, new_ninja.clone())],
     );
     // Loose DDS for a third slot, plus one that duplicates the wad and one that disagrees.
     env.write(
-        &format!(
-            "Galaxyish/Textures-bin/{}",
-            slot("ClothPlayerScarfGlow").file
-        ),
+        &format!("Modlike/Textures-bin/{}", slot("ClothPlayerScarfGlow").file),
         &make_dds(170),
     );
     env.write(
-        &format!("Galaxyish/Textures-bin/{}", red0.file),
+        &format!("Modlike/Textures-bin/{}", red0.file),
         &make_dds(150),
     );
     env.write(
-        &format!("Galaxyish/Textures-bin/{}", ninja.file),
+        &format!("Modlike/Textures-bin/{}", ninja.file),
         &make_dds(1),
     );
-    env.write("Galaxyish/Textures-bin/SomethingElse.dds", &make_dds(1));
-    env.write("Galaxyish/readme.txt", b"hi");
+    env.write("Modlike/Textures-bin/SomethingElse.dds", &make_dds(1));
+    env.write("Modlike/readme.txt", b"hi");
 
     let d = RobeDraft {
-        name: "Galaxyish".into(),
+        name: "Modlike".into(),
         ..Default::default()
     };
     let (robe, warnings) = store.add_from_mod_folder(&v, &folder, &d).unwrap();
@@ -703,4 +700,30 @@ fn import_mod_folder_rejections() {
         b"\x1f\x8bnope",
     );
     assert!(store.add_from_mod_folder(&v, &env.p("junk"), &d).is_err());
+}
+
+#[test]
+fn game_texture_comes_from_the_wad() {
+    let env = Env::new();
+    env.backup();
+    let b = VanillaBackup::open(&env.backups(), BUILD).unwrap();
+    let s = slot("Ninja");
+    let t = b.game_texture(s).unwrap();
+    // Header of the loose .dds, pixels of the wad member (the loose pixels differ in the game).
+    assert_eq!(
+        &t[..128],
+        &std::fs::read(env.game().join(s.dds_rel())).unwrap()[..128]
+    );
+    assert_eq!(&t[128..], &vanilla_member(s)[96..]);
+    // A damaged wad is refused.
+    let p = env
+        .backups()
+        .join(BUILD)
+        .join("wads")
+        .join(s.wad.file_name());
+    let mut gz = std::fs::read(&p).unwrap();
+    let n = gz.len();
+    gz[n - 9] ^= 1;
+    std::fs::write(&p, gz).unwrap();
+    assert!(matches!(b.game_texture(s), Err(Error::BackupCorrupt(_))));
 }

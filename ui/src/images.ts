@@ -56,3 +56,9 @@ export const levelIcons: Record<number, string> = { 1: bb, 2: pd, 3: sc, 4: ug, 
 
 /** Robe icons by raw robe value 0..=6 (red tiers 1–4, white tiers 2–4). */
 export const robeIcons = [rtier1, rtier2, rtier3, rtier4, wtier2, wtier3, wtier4];
+
+import originalRed from "./assets/zelauncher/red.png";
+import originalWhite from "./assets/zelauncher/white.png";
+
+/** Robe-grid icons for the original robe (by colour) when no vanilla backup exists yet to render them. */
+export const originalRobeIcons = { red: originalRed, white: originalWhite };

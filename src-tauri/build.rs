@@ -17,6 +17,23 @@ const COMMANDS: &[&str] = &[
     "set_preferences",
     "levels",
     "export_save",
+    "robes_list",
+    "robe_select",
+    "robe_import_pick",
+    "robe_import_icon",
+    "robe_import_commit",
+    "robe_import_cancel",
+    "robe_set_icon",
+    "robe_reset_icon",
+    "robe_rename",
+    "robe_delete",
+    "vanilla_status",
+    "vanilla_backup",
+    "vanilla_restore",
+    "window_minimize",
+    "window_toggle_maximize",
+    "window_close",
+    "window_drag",
 ];
 
 fn main() {

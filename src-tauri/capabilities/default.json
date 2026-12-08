@@ -21,6 +21,23 @@
     "allow-account-select",
     "allow-set-preferences",
     "allow-levels",
-    "allow-export-save"
+    "allow-export-save",
+    "allow-robes-list",
+    "allow-robe-select",
+    "allow-robe-import-pick",
+    "allow-robe-import-icon",
+    "allow-robe-import-commit",
+    "allow-robe-import-cancel",
+    "allow-robe-set-icon",
+    "allow-robe-reset-icon",
+    "allow-robe-rename",
+    "allow-robe-delete",
+    "allow-vanilla-status",
+    "allow-vanilla-backup",
+    "allow-vanilla-restore",
+    "allow-window-minimize",
+    "allow-window-toggle-maximize",
+    "allow-window-close",
+    "allow-window-drag"
   ]
 }

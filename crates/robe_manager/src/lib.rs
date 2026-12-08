@@ -13,10 +13,14 @@ use std::fmt;
 use std::path::{Path, PathBuf};
 
 pub mod apply;
+pub mod bundled;
 pub mod dds;
+pub mod icon;
 pub mod robe;
 pub mod slots;
 pub mod store;
+#[cfg(feature = "testkit")]
+pub mod testkit;
 pub mod vanilla;
 pub mod wad;
 

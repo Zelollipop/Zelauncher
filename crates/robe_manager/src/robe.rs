@@ -93,7 +93,7 @@ pub fn slugify(name: &str) -> String {
     if s.is_empty() { "robe".into() } else { s }
 }
 
-fn clean_text(
+pub(crate) fn clean_text(
     field: &'static str,
     s: &str,
     max: usize,
@@ -179,6 +179,11 @@ impl Robe {
         self.manifest.preview.as_ref().map(|p| self.dir.join(p))
     }
 
+    /// Robe colours this robe is for: see [`colors_of`].
+    pub fn colors(&self) -> Colors {
+        colors_of(self.manifest.textures.keys().map(String::as_str))
+    }
+
     /// Slots this robe replaces.
     pub fn slots(&self) -> impl Iterator<Item = &'static Slot> + '_ {
         self.manifest.textures.keys().filter_map(|id| slot(id))
@@ -217,6 +222,35 @@ impl Robe {
         }
         Ok(out)
     }
+}
+
+/// Robe colours a robe is meant for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct Colors {
+    /// Red robe (tiers 1–4).
+    pub red: bool,
+    /// White robe (tiers 2–4).
+    pub white: bool,
+}
+
+/// Which robe colours a set of replaced slots is for: red if it changes a red-robe atlas or the red
+/// character's body and face (`Ninja`, `NinjaGlow`), white if it changes a white-robe atlas or the white
+/// character (`NinjaWhite`, `NinjaWhiteGlow`). Robes that only change textures both colours share (scarf,
+/// robe masks, `NinjaMask`) are for both.
+pub fn colors_of<'a>(slot_ids: impl Iterator<Item = &'a str>) -> Colors {
+    use crate::slots::Group;
+    let (mut red, mut white) = (false, false);
+    for s in slot_ids.filter_map(slot) {
+        match (s.group, s.id) {
+            (Group::RedRobe, _) | (Group::Ninja, "Ninja" | "NinjaGlow") => red = true,
+            (Group::WhiteRobe, _) | (Group::Ninja, "NinjaWhite" | "NinjaWhiteGlow") => white = true,
+            _ => {}
+        }
+    }
+    if !red && !white {
+        (red, white) = (true, true);
+    }
+    Colors { red, white }
 }
 
 /// Replacement pixel data per slot id.
@@ -265,29 +299,132 @@ pub fn pixels_from_dds_files(
     Ok(out)
 }
 
-/// Extract replacement textures from a mod folder laid out like Galaxy:
-/// `Wads/*.Phyre.D3D11x64.gz` and/or `Textures-bin/*.dds` (also `Data/Wads`, `Data/Textures/Bin`).
+/// What the importer decided about one input file or texture.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Verdict {
+    /// Taken into the robe.
+    Used,
+    /// Same as the original texture: nothing to replace.
+    Unchanged,
+    /// Skipped, with the reason (not fatal).
+    Ignored(String),
+    /// Refused, with the reason.
+    Error(String),
+}
+
+/// One line of an import report.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Finding {
+    /// File (or wad member) name as found in the input.
+    pub file: String,
+    /// Slot it maps to, if any.
+    pub slot: Option<&'static str>,
+    /// Outcome.
+    pub verdict: Verdict,
+}
+
+/// Result of inspecting import input: usable pixels and a line per file.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Inspection {
+    /// Usable replacement pixels per slot.
+    pub pixels: Pixels,
+    /// Per-file outcomes, in input order.
+    pub findings: Vec<Finding>,
+}
+
+impl Inspection {
+    fn push(&mut self, file: impl Into<String>, slot: Option<&'static str>, verdict: Verdict) {
+        self.findings.push(Finding {
+            file: file.into(),
+            slot,
+            verdict,
+        });
+    }
+
+    /// Non-fatal notes (ignored files and conflicts).
+    pub fn warnings(&self) -> Vec<String> {
+        self.findings
+            .iter()
+            .filter_map(|f| match &f.verdict {
+                Verdict::Ignored(why) => Some(format!("{}: {why}", f.file)),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// Refusals.
+    pub fn errors(&self) -> Vec<String> {
+        self.findings
+            .iter()
+            .filter_map(|f| match &f.verdict {
+                Verdict::Error(why) => Some(format!("{}: {why}", f.file)),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// The pixels if there is something usable (refusals in other files are skipped).
+    pub fn usable(self, source: &Path) -> Result<Pixels, Error> {
+        if self.pixels.is_empty() {
+            return Err(Error::InvalidRobe(match self.errors().first() {
+                Some(e) => e.clone(),
+                None => format!(
+                    "no changed player robe textures found in {}",
+                    source.display()
+                ),
+            }));
+        }
+        Ok(self.pixels)
+    }
+
+    /// The pixels and warnings only if nothing was refused.
+    pub fn strict(self, source: &Path) -> Result<(Pixels, Vec<String>), Error> {
+        if let Some(e) = self.errors().into_iter().next() {
+            return Err(Error::InvalidRobe(e));
+        }
+        let warnings = self.warnings();
+        Ok((self.usable(source)?, warnings))
+    }
+}
+
+/// Folders searched for wads inside a mod folder.
+pub const WAD_DIRS: [&str; 2] = ["Wads", "Data/Wads"];
+/// Folders searched for loose `.dds` files inside a mod folder.
+pub const TEXTURE_DIRS: [&str; 3] = ["Textures-bin", "Textures/Bin", "Data/Textures/Bin"];
+
+fn check_dds(vanilla: &VanillaData, s: &Slot, bytes: &[u8]) -> Result<usize, String> {
+    let info = DdsInfo::parse(bytes).map_err(|e| e.to_string())?;
+    info.check_compatible(&vanilla.dds_info(s))
+        .map_err(|e| e.to_string())?;
+    Ok(info.header_len)
+}
+
+/// Inspect a mod folder. Layouts: `Wads/` or `Data/Wads/` (`*.Phyre.D3D11x64.gz`) and/or
+/// `Textures-bin/`, `Textures/Bin/` or `Data/Textures/Bin/` (`*.dds`).
 ///
 /// Wad members are compared with vanilla: only managed slots whose pixels differ are taken, the
 /// Phyre header must be unchanged, and the archive structure must match vanilla exactly. Loose DDS
-/// files fill slots not changed in a wad. Returns the pixels and human-readable warnings.
-pub fn pixels_from_mod_folder(
-    vanilla: &VanillaData,
-    folder: &Path,
-) -> Result<(Pixels, Vec<String>), Error> {
-    let mut out: Pixels = BTreeMap::new();
-    let mut warnings = Vec::new();
+/// files fill slots not changed in a wad; if both disagree, the wad version is used.
+pub fn inspect_mod_folder(vanilla: &VanillaData, folder: &Path) -> Inspection {
+    let mut ins = Inspection::default();
     let first_dir = |cands: &[&str]| cands.iter().map(|c| folder.join(c)).find(|p| p.is_dir());
 
-    if let Some(wads_dir) = first_dir(&["Wads", "Data/Wads"]) {
+    if let Some(wads_dir) = first_dir(&WAD_DIRS) {
         for w in Wad::ALL {
             let p = wads_dir.join(w.file_name());
             if !p.is_file() {
                 continue;
             }
-            let gz = safe_fs::read_capped(&p, MAX_INPUT_FILE).map_err(|e| Error::io(&p, e))?;
-            let modded = wad::Wad::from_gz(&gz)
-                .map_err(|e| Error::InvalidRobe(format!("{}: {e}", w.file_name())))?;
+            let modded = safe_fs::read_capped(&p, MAX_INPUT_FILE)
+                .map_err(|e| e.to_string())
+                .and_then(|gz| wad::Wad::from_gz(&gz).map_err(|e| e.to_string()));
+            let modded = match modded {
+                Ok(m) => m,
+                Err(e) => {
+                    ins.push(w.file_name(), None, Verdict::Error(e));
+                    continue;
+                }
+            };
             let vanilla_wad = &vanilla.wads[&w].1;
             let same_shape = modded.members.len() == vanilla_wad.members.len()
                 && modded
@@ -296,41 +433,59 @@ pub fn pixels_from_mod_folder(
                     .zip(&vanilla_wad.members)
                     .all(|(a, b)| a.name == b.name && a.size == b.size);
             if !same_shape {
-                return Err(Error::InvalidRobe(format!(
-                    "{} does not have the same structure as the original (different files or sizes)",
-                    w.file_name()
-                )));
+                ins.push(
+                    w.file_name(),
+                    None,
+                    Verdict::Error(
+                        "does not have the same structure as the original (different files or sizes)"
+                            .into(),
+                    ),
+                );
+                continue;
             }
             for m in &modded.members {
                 let data = &modded.tar[m.offset..m.offset + m.size];
                 if data == vanilla_wad.data(&m.name).expect("same shape") {
                     continue;
                 }
+                let short = m.name.rsplit('/').next().unwrap_or(&m.name).to_owned();
                 let Some(s) = slot_by_member(&m.name) else {
-                    warnings.push(format!(
-                        "ignored change to {} (not a player robe texture)",
-                        m.name
-                    ));
+                    ins.push(
+                        short,
+                        None,
+                        Verdict::Ignored("not a player robe texture".into()),
+                    );
                     continue;
                 };
                 let hdr = vanilla.layout(s).wrapper_header_len;
                 if data[..hdr] != vanilla.wrapped(s)[..hdr] {
-                    return Err(Error::InvalidRobe(format!(
-                        "{}: texture header was modified; only pixel changes are supported",
-                        s.id
-                    )));
+                    ins.push(
+                        short,
+                        Some(s.id),
+                        Verdict::Error(
+                            "texture header was modified; only pixel changes are supported".into(),
+                        ),
+                    );
+                    continue;
                 }
-                out.insert(s.id, data[hdr..].to_vec());
+                ins.pixels.insert(s.id, data[hdr..].to_vec());
+                ins.push(short, Some(s.id), Verdict::Used);
             }
         }
     }
 
-    if let Some(tex_dir) = first_dir(&["Textures-bin", "Data/Textures/Bin"]) {
-        let mut entries: Vec<PathBuf> = fs::read_dir(&tex_dir)
-            .map_err(|e| Error::io(&tex_dir, e))?
-            .flatten()
-            .map(|e| e.path())
-            .collect();
+    if let Some(tex_dir) = first_dir(&TEXTURE_DIRS) {
+        let mut entries: Vec<PathBuf> = match fs::read_dir(&tex_dir) {
+            Ok(rd) => rd.flatten().map(|e| e.path()).collect(),
+            Err(e) => {
+                ins.push(
+                    tex_dir.display().to_string(),
+                    None,
+                    Verdict::Error(e.to_string()),
+                );
+                Vec::new()
+            }
+        };
         entries.sort();
         for p in entries {
             let Some(name) = p.file_name().and_then(|n| n.to_str()) else {
@@ -340,37 +495,100 @@ pub fn pixels_from_mod_folder(
                 continue;
             }
             let Some(s) = slot_by_file(name) else {
-                warnings.push(format!("ignored {name} (not a player robe texture)"));
+                ins.push(
+                    name,
+                    None,
+                    Verdict::Ignored("not a player robe texture".into()),
+                );
                 continue;
             };
-            let bytes = safe_fs::read_capped(&p, MAX_INPUT_FILE).map_err(|e| Error::io(&p, e))?;
-            let info = DdsInfo::parse(&bytes).map_err(|e| Error::texture(s, e))?;
-            info.check_compatible(&vanilla.dds_info(s))
-                .map_err(|e| Error::texture(s, e))?;
-            let pixels = &bytes[info.header_len..];
-            match out.get(s.id) {
-                Some(from_wad) if from_wad.as_slice() != pixels => {
-                    warnings.push(format!(
-                        "{name} differs from the wad version; using the wad version"
-                    ));
+            let bytes = match safe_fs::read_capped(&p, MAX_INPUT_FILE) {
+                Ok(b) => b,
+                Err(e) => {
+                    ins.push(name, Some(s.id), Verdict::Error(e.to_string()));
+                    continue;
                 }
-                Some(_) => {}
+            };
+            let hdr = match check_dds(vanilla, s, &bytes) {
+                Ok(h) => h,
+                Err(e) => {
+                    ins.push(name, Some(s.id), Verdict::Error(e));
+                    continue;
+                }
+            };
+            let pixels = &bytes[hdr..];
+            match ins.pixels.get(s.id) {
+                Some(from_wad) if from_wad.as_slice() != pixels => ins.push(
+                    name,
+                    Some(s.id),
+                    Verdict::Ignored("differs from the wad version; using the wad version".into()),
+                ),
+                // Same as the wad member: listed too, so the report shows it was read.
+                Some(_) => ins.push(name, Some(s.id), Verdict::Used),
                 // Unchanged (either the pixels the game uses, or the original loose source file).
-                None if pixels == vanilla.pixels(s)
-                    || pixels == &vanilla.dds_file(s)[info.header_len..] => {}
+                None if pixels == vanilla.pixels(s) || pixels == &vanilla.dds_file(s)[hdr..] => {
+                    ins.push(name, Some(s.id), Verdict::Unchanged);
+                }
                 None => {
-                    out.insert(s.id, pixels.to_vec());
+                    ins.pixels.insert(s.id, pixels.to_vec());
+                    ins.push(name, Some(s.id), Verdict::Used);
                 }
             }
         }
     }
-    if out.is_empty() {
-        return Err(Error::InvalidRobe(format!(
-            "no changed player robe textures found in {}",
-            folder.display()
-        )));
+    ins
+}
+
+/// Inspect loose `.dds` files picked by the user; each is matched to a slot by its file name.
+pub fn inspect_dds_files(vanilla: &VanillaData, files: &[PathBuf]) -> Inspection {
+    let mut ins = Inspection::default();
+    for p in files {
+        let name = p.file_name().map_or_else(
+            || p.display().to_string(),
+            |n| n.to_string_lossy().into_owned(),
+        );
+        let Some(s) = slot_by_file(&name) else {
+            ins.push(
+                name,
+                None,
+                Verdict::Ignored("not a player robe texture (unknown file name)".into()),
+            );
+            continue;
+        };
+        if ins.pixels.contains_key(s.id) {
+            ins.push(name, Some(s.id), Verdict::Ignored("chosen twice".into()));
+            continue;
+        }
+        let bytes = match safe_fs::read_capped(p, MAX_INPUT_FILE) {
+            Ok(b) => b,
+            Err(e) => {
+                ins.push(name, Some(s.id), Verdict::Error(e.to_string()));
+                continue;
+            }
+        };
+        match check_dds(vanilla, s, &bytes) {
+            Err(e) => ins.push(name, Some(s.id), Verdict::Error(e)),
+            Ok(hdr)
+                if bytes[hdr..] == *vanilla.pixels(s)
+                    || bytes[hdr..] == vanilla.dds_file(s)[hdr..] =>
+            {
+                ins.push(name, Some(s.id), Verdict::Unchanged);
+            }
+            Ok(hdr) => {
+                ins.pixels.insert(s.id, bytes[hdr..].to_vec());
+                ins.push(name, Some(s.id), Verdict::Used);
+            }
+        }
     }
-    Ok((out, warnings))
+    ins
+}
+
+/// Strict form of [`inspect_mod_folder`]: any refused file fails the whole import.
+pub fn pixels_from_mod_folder(
+    vanilla: &VanillaData,
+    folder: &Path,
+) -> Result<(Pixels, Vec<String>), Error> {
+    inspect_mod_folder(vanilla, folder).strict(folder)
 }
 
 fn preview_kind(bytes: &[u8]) -> Option<&'static str> {
@@ -474,15 +692,42 @@ mod tests {
 
     #[test]
     fn ids_and_slugs() {
-        assert!(valid_id("galaxy") && valid_id("my-robe-2"));
+        assert!(valid_id("zelo-nebula") && valid_id("my-robe-2"));
         for bad in ["", "-a", "a-", "A", "a_b", "a/b", "..", &"a".repeat(49)] {
             assert!(!valid_id(bad), "{bad:?}");
         }
-        assert_eq!(slugify("Galaxy"), "galaxy");
+        assert_eq!(slugify("Zelo Nebula"), "zelo-nebula");
         assert_eq!(slugify("  Étoile du Nord!! v2 "), "toile-du-nord-v2");
         assert_eq!(slugify("../../etc"), "etc");
         assert_eq!(slugify("***"), "robe");
         assert!(valid_id(&slugify(&"x".repeat(200))));
+    }
+
+    #[test]
+    fn colors() {
+        let c = |ids: &[&str]| {
+            let c = colors_of(ids.iter().copied());
+            (c.red, c.white)
+        };
+        // Zelo Pink / Nebula: white atlases plus the red character's face (`Ninja`).
+        assert_eq!(
+            c(&["ClothPlayerAtlasWhite1", "ClothPlayerScarf", "Ninja"]),
+            (true, true)
+        );
+        assert_eq!(
+            c(&["ClothPlayerAtlasWhite1", "NinjaWhite", "NinjaMask"]),
+            (false, true)
+        );
+        assert_eq!(c(&["NinjaGlow"]), (true, false));
+        assert_eq!(c(&["ClothPlayerAtlasRedGlow2"]), (true, false));
+        assert_eq!(
+            c(&["ClothPlayerAtlasRed0", "ClothPlayerAtlasWhite3"]),
+            (true, true)
+        );
+        assert_eq!(
+            c(&["ClothPlayerScarf", "ClothPlayerAtlasMask1"]),
+            (true, true)
+        );
     }
 
     #[test]

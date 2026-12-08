@@ -1,0 +1,674 @@
+//! Robe icons: a 256×256 PNG rendered from a robe's textures, and validation of the pictures users
+//! choose instead.
+//!
+//! The rendered icon is a hooded robe silhouette (like the original Zelauncher's robe icons) dressed
+//! in the left half of the robe atlas: plain cloth at the top and the hem pattern (triangles and
+//! bands, atlas x ≈ 360–512) at the bottom, running across the robe as in the game. Robes that do
+//! not replace an atlas get the silhouette in the average colour of their first texture.
+//! The output is a pure function of the texture bytes, so it can be tested and cached.
+
+use std::io::Write;
+
+use crate::Error;
+use crate::dds::DdsInfo;
+use crate::robe::{MAX_INPUT_FILE, Robe};
+use crate::slots::slot;
+use crate::vanilla::VanillaData;
+
+/// Icon edge in pixels.
+pub const ICON_SIZE: u32 = 256;
+/// Largest accepted custom icon file.
+pub const MAX_ICON_BYTES: usize = 2 * 1024 * 1024;
+/// Smallest / largest accepted custom icon edge.
+pub const ICON_MIN_EDGE: u32 = 64;
+/// See [`ICON_MIN_EDGE`].
+pub const ICON_MAX_EDGE: u32 = 1024;
+
+/// Atlases tried for the rendered icon, best first (all 1024×256 robe atlases in vanilla).
+pub const ICON_SOURCES: [&str; 7] = [
+    "ClothPlayerAtlasWhite1",
+    "ClothPlayerAtlasWhite2",
+    "ClothPlayerAtlasWhite3",
+    "ClothPlayerAtlasRed0",
+    "ClothPlayerAtlasRed1",
+    "ClothPlayerAtlasRed2",
+    "ClothPlayerAtlasRed3",
+];
+
+/// A decoded RGBA image (top mip only).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Image {
+    /// Width.
+    pub width: u32,
+    /// Height.
+    pub height: u32,
+    /// `width * height * 4` bytes, RGBA.
+    pub rgba: Vec<u8>,
+}
+
+impl Image {
+    fn px(&self, x: u32, y: u32) -> [u8; 4] {
+        let i = ((y.min(self.height - 1) * self.width + x.min(self.width - 1)) * 4) as usize;
+        self.rgba[i..i + 4].try_into().expect("4 bytes")
+    }
+}
+
+fn mask_channel(v: u32, mask: u32) -> u8 {
+    if mask == 0 {
+        return 255;
+    }
+    let shift = mask.trailing_zeros();
+    let max = mask >> shift;
+    (((v & mask) >> shift) * 255 / max) as u8
+}
+
+fn rgb565(c: u16) -> [u32; 3] {
+    let r = u32::from(c >> 11) & 31;
+    let g = u32::from(c >> 5) & 63;
+    let b = u32::from(c) & 31;
+    [
+        (r * 527 + 23) >> 6,
+        (g * 259 + 33) >> 6,
+        (b * 527 + 23) >> 6,
+    ]
+}
+
+/// Decode the top mip of a DDS file: uncompressed 32-bit (any channel masks) or DXT1.
+/// Other formats return `None`.
+pub fn decode_dds(bytes: &[u8]) -> Option<Image> {
+    let info = DdsInfo::parse(bytes).ok()?;
+    let (w, h) = (info.width, info.height);
+    let data = &bytes[info.header_len..];
+    let mut rgba = vec![0u8; (w * h * 4) as usize];
+    if info.fourcc == [0; 4] && info.bit_count == 32 {
+        let n = (w * h) as usize;
+        if data.len() < n * 4 {
+            return None;
+        }
+        for (i, px) in data[..n * 4].as_chunks::<4>().0.iter().enumerate() {
+            let v = u32::from_le_bytes(*px);
+            for c in 0..4 {
+                rgba[i * 4 + c] = mask_channel(v, info.masks[c]);
+            }
+        }
+    } else if &info.fourcc == b"DXT1" {
+        let (bw, bh) = (w.div_ceil(4), h.div_ceil(4));
+        if data.len() < (bw * bh * 8) as usize {
+            return None;
+        }
+        for by in 0..bh {
+            for bx in 0..bw {
+                let b = &data[((by * bw + bx) * 8) as usize..][..8];
+                let c0 = u16::from_le_bytes([b[0], b[1]]);
+                let c1 = u16::from_le_bytes([b[2], b[3]]);
+                let (p0, p1) = (rgb565(c0), rgb565(c1));
+                let mix = |a: u32, b: u32, wa: u32, wb: u32| (a * wa + b * wb) / (wa + wb);
+                let mut pal = [[0u32; 4]; 4];
+                pal[0] = [p0[0], p0[1], p0[2], 255];
+                pal[1] = [p1[0], p1[1], p1[2], 255];
+                if c0 > c1 {
+                    pal[2] = [0, 1, 2].map(|k| mix(p0[k], p1[k], 2, 1)).into_rgba();
+                    pal[3] = [0, 1, 2].map(|k| mix(p0[k], p1[k], 1, 2)).into_rgba();
+                } else {
+                    pal[2] = [0, 1, 2].map(|k| mix(p0[k], p1[k], 1, 1)).into_rgba();
+                    pal[3] = [0, 0, 0, 0];
+                }
+                let bits = u32::from_le_bytes([b[4], b[5], b[6], b[7]]);
+                for py in 0..4 {
+                    for px in 0..4 {
+                        let (x, y) = (bx * 4 + px, by * 4 + py);
+                        if x >= w || y >= h {
+                            continue;
+                        }
+                        let c = pal[((bits >> (2 * (py * 4 + px))) & 3) as usize];
+                        let i = ((y * w + x) * 4) as usize;
+                        for k in 0..4 {
+                            rgba[i + k] = c[k] as u8;
+                        }
+                    }
+                }
+            }
+        }
+    } else {
+        return None;
+    }
+    Some(Image {
+        width: w,
+        height: h,
+        rgba,
+    })
+}
+
+trait IntoRgba {
+    fn into_rgba(self) -> [u32; 4];
+}
+impl IntoRgba for [u32; 3] {
+    fn into_rgba(self) -> [u32; 4] {
+        [self[0], self[1], self[2], 255]
+    }
+}
+
+/// Robe silhouette: half-width (in figure heights) at height `v` ∈ [0, 1], top to bottom.
+fn half_width(v: f32) -> f32 {
+    const PTS: [(f32, f32); 10] = [
+        (0.0, 0.0),
+        (0.05, 0.04),
+        (0.12, 0.09),
+        (0.19, 0.112),
+        (0.27, 0.11),
+        (0.33, 0.15),
+        (0.45, 0.195),
+        (0.7, 0.29),
+        (0.9, 0.37),
+        (1.0, 0.41),
+    ];
+    for pair in PTS.windows(2) {
+        let ((v0, w0), (v1, w1)) = (pair[0], pair[1]);
+        if v <= v1 {
+            return w0 + (w1 - w0) * (v - v0) / (v1 - v0);
+        }
+    }
+    0.0
+}
+
+/// The red character's face in the `Ninja` texture (2048×1024 in vanilla), in fractions of the
+/// texture: centre x, and the y at the top and bottom of the icon's face. The texture holds the face
+/// upside down (eyes below the mouth), so the top of the icon's face reads further down the texture.
+const FACE_X: f32 = 509.0 / 2048.0;
+const FACE_HALF_W: f32 = 125.0 / 2048.0;
+const FACE_TOP_Y: f32 = 870.0 / 1024.0;
+const FACE_BOTTOM_Y: f32 = 680.0 / 1024.0;
+/// Base colour of the original red robe, for red icons when its atlas is not available.
+pub const RED_CLOTH: [u8; 3] = [106, 43, 26];
+/// Base colour of the original white robe.
+pub const WHITE_CLOTH: [u8; 3] = [233, 218, 189];
+
+/// Face ellipse of the icon, in figure units.
+const FACE_V: (f32, f32) = (0.13, 0.24);
+
+/// Colour of the figure at a point (u: horizontal, v: vertical, in figure heights), or `None`
+/// outside it. `cloth(along, across)` samples the robe at `along` ∈ [0, 1] (top → hem) and
+/// `across` ∈ [0, 1]. With `face`, the face is taken from a `Ninja` texture instead of drawn.
+fn figure(
+    u: f32,
+    v: f32,
+    cloth: &dyn Fn(f32, f32) -> [f32; 3],
+    face: Option<&Image>,
+) -> Option<[f32; 4]> {
+    // Bottom edge: a gentle curve, lower in the middle like a swaying robe.
+    let w = half_width(v.clamp(0.0, 1.0));
+    if !(0.0..=1.0).contains(&v) || u.abs() > w || w <= 0.0 {
+        return None;
+    }
+    let across = (u / w).clamp(-1.0, 1.0);
+    if v > 0.965 + 0.035 * (1.0 - across * across) {
+        return None;
+    }
+    // Face: a dark opening under the hood, with two light eyes (or the robe's own face texture).
+    let face_c = (FACE_V.0 + FACE_V.1) / 2.0;
+    let face_r = (FACE_V.1 - FACE_V.0) / 2.0;
+    let in_face = ((u / 0.068).powi(2) + ((v - face_c) / face_r).powi(2)) <= 1.0;
+    if in_face {
+        if let Some(f) = face {
+            let tx = FACE_X + FACE_HALF_W * (u / 0.068);
+            let ty = FACE_TOP_Y + (FACE_BOTTOM_Y - FACE_TOP_Y) * (v - FACE_V.0) / (2.0 * face_r);
+            let p = f.px((tx * f.width as f32) as u32, (ty * f.height as f32) as u32);
+            return Some([
+                f32::from(p[0]) / 255.0,
+                f32::from(p[1]) / 255.0,
+                f32::from(p[2]) / 255.0,
+                1.0,
+            ]);
+        }
+        let eye = |cu: f32| ((u - cu) / 0.019).powi(2) + ((v - 0.19) / 0.009).powi(2) <= 1.0;
+        return Some(if eye(-0.03) || eye(0.03) {
+            [0.96, 0.93, 0.86, 1.0]
+        } else {
+            [0.09, 0.07, 0.06, 1.0]
+        });
+    }
+    let c = cloth(v, across * 0.5 + 0.5);
+    // Rounded shading: darker towards the sides.
+    let shade = 1.0 - 0.28 * across.abs().powi(3);
+    Some([c[0] * shade, c[1] * shade, c[2] * shade, 1.0])
+}
+
+/// Render the icon from a robe atlas (1024×256 layout), or a flat colour when `atlas` is `None`.
+/// `face` is a `Ninja` texture whose red face replaces the drawn one.
+pub fn render(atlas: Option<&Image>, flat: [u8; 3], face: Option<&Image>) -> Vec<u8> {
+    let n = ICON_SIZE as usize;
+    let lin = |c: u8| f32::from(c) / 255.0;
+    let cloth = |along: f32, across: f32| -> [f32; 3] {
+        let Some(a) = atlas else {
+            return [lin(flat[0]), lin(flat[1]), lin(flat[2])];
+        };
+        // Left half of the atlas: plain cloth for the upper 72 %, the hem pattern below.
+        let x = if along < 0.72 {
+            0.04 + (0.347 - 0.04) * along / 0.72
+        } else {
+            0.347 + (0.496 - 0.347) * (along - 0.72) / 0.28
+        };
+        let p = a.px(
+            (x * a.width as f32) as u32,
+            (across * (a.height - 1) as f32) as u32,
+        );
+        [lin(p[0]), lin(p[1]), lin(p[2])]
+    };
+    const SS: usize = 4; // 4×4 supersampling for smooth edges.
+    let margin = 0.1 * n as f32;
+    let fig_h = n as f32 - 2.0 * margin;
+    let mut rgba = vec![0u8; n * n * 4];
+    for y in 0..n {
+        for x in 0..n {
+            let mut acc = [0f32; 4];
+            for sy in 0..SS {
+                for sx in 0..SS {
+                    let fx = x as f32 + (sx as f32 + 0.5) / SS as f32;
+                    let fy = y as f32 + (sy as f32 + 0.5) / SS as f32;
+                    let u = (fx - n as f32 / 2.0) / fig_h;
+                    let v = (fy - margin) / fig_h;
+                    if let Some(c) = figure(u, v, &cloth, face) {
+                        for k in 0..3 {
+                            acc[k] += c[k];
+                        }
+                        acc[3] += 1.0;
+                    }
+                }
+            }
+            if acc[3] > 0.0 {
+                let i = (y * n + x) * 4;
+                for k in 0..3 {
+                    rgba[i + k] = (acc[k] / acc[3] * 255.0).round().clamp(0.0, 255.0) as u8;
+                }
+                rgba[i + 3] = (acc[3] / (SS * SS) as f32 * 255.0).round() as u8;
+            }
+        }
+    }
+    encode_png(ICON_SIZE, ICON_SIZE, &rgba)
+}
+
+/// Original textures that icons fall back on (decoded from the vanilla backup, when there is one).
+#[derive(Debug, Clone, Default)]
+pub struct VanillaLook {
+    /// `ClothPlayerAtlasRed0`.
+    pub red_atlas: Option<Image>,
+    /// `Ninja` (the red character's face).
+    pub red_face: Option<Image>,
+    /// `ClothPlayerAtlasWhite1`.
+    pub white_atlas: Option<Image>,
+    /// `NinjaWhite` (the white character's face).
+    pub white_face: Option<Image>,
+}
+
+impl VanillaLook {
+    /// Decode from DDS files (any may be missing or unreadable): red atlas, `Ninja`, white
+    /// atlas, `NinjaWhite`.
+    pub fn from_dds(dds: [Option<&[u8]>; 4]) -> VanillaLook {
+        let [ra, rf, wa, wf] = dds.map(|d| d.and_then(decode_dds));
+        VanillaLook {
+            red_atlas: ra,
+            red_face: rf,
+            white_atlas: wa,
+            white_face: wf,
+        }
+    }
+}
+
+/// The original robe's icon in one colour: its atlas and face, or a plain robe colour with the
+/// drawn face when the textures are not available.
+pub fn render_original(base: &VanillaLook, white: bool) -> Vec<u8> {
+    if white {
+        render(
+            base.white_atlas.as_ref(),
+            WHITE_CLOTH,
+            base.white_face.as_ref(),
+        )
+    } else {
+        render(base.red_atlas.as_ref(), RED_CLOTH, base.red_face.as_ref())
+    }
+}
+
+/// Render a robe package's icon (see the module docs) for the white robe, without vanilla textures.
+/// Unreadable textures fall back to a neutral colour, so a listing never fails because of an icon.
+pub fn render_robe_icon(robe: &Robe) -> Vec<u8> {
+    render_robe_icon_for(robe, true, &VanillaLook::default())
+}
+
+/// The icon a robe shows with the white (`white == true`) or red robe: its own atlas for that
+/// colour, else the original one from `base` (else, for robes that change no atlas of either
+/// colour, the other colour's atlas or a plain colour), wearing the robe's own face for that colour
+/// (`NinjaWhite` / `Ninja`) or the original one.
+pub fn render_robe_icon_for(robe: &Robe, white: bool, base: &VanillaLook) -> Vec<u8> {
+    let read = |id: &str| -> Option<Image> {
+        if !robe.manifest.textures.contains_key(id) {
+            return None;
+        }
+        let s = slot(id)?;
+        let bytes = safe_fs::read_capped(&robe.texture_path(s), MAX_INPUT_FILE).ok()?;
+        decode_dds(&bytes)
+    };
+    let (w, r) = ICON_SOURCES.split_at(3);
+    let (own, other, base_atlas, base_face, face_id, plain) = if white {
+        (
+            w,
+            r,
+            &base.white_atlas,
+            &base.white_face,
+            "NinjaWhite",
+            WHITE_CLOTH,
+        )
+    } else {
+        (r, w, &base.red_atlas, &base.red_face, "Ninja", RED_CLOTH)
+    };
+    let face = read(face_id);
+    let face = face.as_ref().or(base_face.as_ref());
+    if let Some(img) = own.iter().find_map(|id| read(id)) {
+        return render(Some(&img), plain, face);
+    }
+    if let Some(a) = base_atlas {
+        return render(Some(a), plain, face);
+    }
+    if let Some(img) = other.iter().find_map(|id| read(id)) {
+        return render(Some(&img), plain, face);
+    }
+    let flat = if face.is_some() {
+        plain
+    } else {
+        robe.manifest
+            .textures
+            .keys()
+            .find_map(|id| read(id))
+            .map_or(plain, |img| average(&img))
+    };
+    render(None, flat, face)
+}
+
+/// Render an icon from one atlas DDS file (1024×256 robe layout expected).
+pub fn render_dds_icon(dds: &[u8]) -> Vec<u8> {
+    match decode_dds(dds) {
+        Some(img) => render(Some(&img), [0; 3], None),
+        None => render(None, [190, 180, 170], None),
+    }
+}
+
+/// Render the icon for pixels about to be imported (vanilla headers added), as in
+/// [`render_robe_icon`].
+pub fn render_pixels_icon(vanilla: &VanillaData, pixels: &crate::robe::Pixels) -> Vec<u8> {
+    let dds = |id: &str| -> Option<Vec<u8>> {
+        let s = slot(id)?;
+        Some([vanilla.dds_header(s), pixels.get(s.id)?.as_slice()].concat())
+    };
+    if let Some(d) = ICON_SOURCES.iter().find_map(|id| dds(id)) {
+        return render_dds_icon(&d);
+    }
+    let flat = pixels
+        .keys()
+        .find_map(|id| decode_dds(&dds(id)?))
+        .map_or([190, 180, 170], |img| average(&img));
+    render(None, flat, None)
+}
+
+/// Render the original robe's icon from the vanilla backup (red robe, first tier).
+pub fn render_vanilla_icon(vanilla: &VanillaData) -> Vec<u8> {
+    let s = slot("ClothPlayerAtlasRed0").expect("known slot");
+    render_dds_icon(&[vanilla.dds_header(s), vanilla.pixels(s)].concat())
+}
+
+/// Average colour of an image (alpha ignored).
+pub fn average(img: &Image) -> [u8; 3] {
+    let mut s = [0u64; 3];
+    for p in img.rgba.as_chunks::<4>().0 {
+        for k in 0..3 {
+            s[k] += u64::from(p[k]);
+        }
+    }
+    let n = (img.rgba.len() / 4).max(1) as u64;
+    s.map(|v| (v / n) as u8)
+}
+
+/// Minimal PNG encoder (8-bit RGBA, no filtering, zlib via flate2).
+pub fn encode_png(w: u32, h: u32, rgba: &[u8]) -> Vec<u8> {
+    fn chunk(out: &mut Vec<u8>, kind: &[u8; 4], data: &[u8]) {
+        out.extend((data.len() as u32).to_be_bytes());
+        let mut crc = flate2::Crc::new();
+        crc.update(kind);
+        crc.update(data);
+        out.extend(kind);
+        out.extend(data);
+        out.extend(crc.sum().to_be_bytes());
+    }
+    let mut raw = Vec::with_capacity(rgba.len() + h as usize);
+    for row in rgba.chunks_exact(w as usize * 4) {
+        raw.push(0);
+        raw.extend_from_slice(row);
+    }
+    let mut z = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::best());
+    z.write_all(&raw).expect("in memory");
+    let idat = z.finish().expect("in memory");
+    let mut ihdr = Vec::with_capacity(13);
+    ihdr.extend(w.to_be_bytes());
+    ihdr.extend(h.to_be_bytes());
+    ihdr.extend([8, 6, 0, 0, 0]);
+    let mut out = b"\x89PNG\r\n\x1a\n".to_vec();
+    chunk(&mut out, b"IHDR", &ihdr);
+    chunk(&mut out, b"IDAT", &idat);
+    chunk(&mut out, b"IEND", &[]);
+    out
+}
+
+/// Image formats accepted for custom icons.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum IconKind {
+    /// PNG.
+    Png,
+    /// JPEG.
+    Jpeg,
+    /// WebP.
+    Webp,
+}
+
+impl IconKind {
+    /// File extension.
+    pub fn ext(self) -> &'static str {
+        match self {
+            IconKind::Png => "png",
+            IconKind::Jpeg => "jpg",
+            IconKind::Webp => "webp",
+        }
+    }
+
+    /// MIME type.
+    pub fn mime(self) -> &'static str {
+        match self {
+            IconKind::Png => "image/png",
+            IconKind::Jpeg => "image/jpeg",
+            IconKind::Webp => "image/webp",
+        }
+    }
+
+    /// From a file extension.
+    pub fn from_ext(ext: &str) -> Option<IconKind> {
+        match ext {
+            "png" => Some(IconKind::Png),
+            "jpg" => Some(IconKind::Jpeg),
+            "webp" => Some(IconKind::Webp),
+            _ => None,
+        }
+    }
+}
+
+fn be16(b: &[u8], at: usize) -> Option<u32> {
+    Some(u32::from(u16::from_be_bytes(
+        b.get(at..at + 2)?.try_into().ok()?,
+    )))
+}
+
+fn jpeg_size(b: &[u8]) -> Option<(u32, u32)> {
+    let mut i = 2;
+    while i + 4 <= b.len() {
+        if b[i] != 0xFF {
+            return None;
+        }
+        let m = b[i + 1];
+        if m == 0xFF {
+            i += 1;
+            continue;
+        }
+        if matches!(m, 0xD8 | 0x01 | 0xD0..=0xD7) {
+            i += 2;
+            continue;
+        }
+        let len = be16(b, i + 2)? as usize;
+        let sof = matches!(m, 0xC0..=0xCF) && !matches!(m, 0xC4 | 0xC8 | 0xCC);
+        if sof {
+            return Some((be16(b, i + 7)?, be16(b, i + 5)?));
+        }
+        i += 2 + len;
+    }
+    None
+}
+
+fn webp_size(b: &[u8]) -> Option<(u32, u32)> {
+    let kind = b.get(12..16)?;
+    let d = b.get(20..)?;
+    let le24 = |at: usize| -> Option<u32> {
+        let s = d.get(at..at + 3)?;
+        Some(u32::from(s[0]) | u32::from(s[1]) << 8 | u32::from(s[2]) << 16)
+    };
+    match kind {
+        b"VP8X" => Some((le24(4)? + 1, le24(7)? + 1)),
+        b"VP8 " => {
+            if d.get(3..6)? != [0x9D, 0x01, 0x2A] {
+                return None;
+            }
+            let w = u32::from(u16::from_le_bytes(d.get(6..8)?.try_into().ok()?)) & 0x3FFF;
+            let h = u32::from(u16::from_le_bytes(d.get(8..10)?.try_into().ok()?)) & 0x3FFF;
+            Some((w, h))
+        }
+        b"VP8L" => {
+            if *d.first()? != 0x2F {
+                return None;
+            }
+            let v = u32::from_le_bytes(d.get(1..5)?.try_into().ok()?);
+            Some(((v & 0x3FFF) + 1, ((v >> 14) & 0x3FFF) + 1))
+        }
+        _ => None,
+    }
+}
+
+/// Check a custom icon: PNG, JPEG or WebP by magic bytes (never SVG), at most 2 MB, square
+/// (±2 %), 64–1024 px. Returns the format and size.
+pub fn validate_icon(bytes: &[u8]) -> Result<(IconKind, u32, u32), Error> {
+    let bad = |m: String| Err(Error::InvalidRobe(m));
+    if bytes.len() > MAX_ICON_BYTES {
+        return bad(format!(
+            "the picture is {:.1} MB; at most 2 MB is accepted",
+            bytes.len() as f64 / 1_048_576.0
+        ));
+    }
+    let (kind, size) =
+        if bytes.starts_with(b"\x89PNG\r\n\x1a\n") && bytes.get(12..16) == Some(b"IHDR") {
+            let w = u32::from_be_bytes(bytes[16..20].try_into().expect("4 bytes"));
+            let h = u32::from_be_bytes(bytes[20..24].try_into().expect("4 bytes"));
+            (IconKind::Png, Some((w, h)))
+        } else if bytes.starts_with(&[0xFF, 0xD8, 0xFF]) {
+            (IconKind::Jpeg, jpeg_size(bytes))
+        } else if bytes.len() > 16 && &bytes[0..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
+            (IconKind::Webp, webp_size(bytes))
+        } else {
+            return bad("the picture must be a PNG, JPEG or WebP image".into());
+        };
+    let Some((w, h)) = size else {
+        return bad("the picture could not be read (damaged or unsupported file)".into());
+    };
+    if w.max(h) > ICON_MAX_EDGE || w.min(h) < ICON_MIN_EDGE {
+        return bad(format!(
+            "the picture is {w}×{h} px; use {ICON_MIN_EDGE} to {ICON_MAX_EDGE} px (256×256 recommended)"
+        ));
+    }
+    if w.abs_diff(h) * 50 > w.max(h) {
+        return bad(format!(
+            "the picture is {w}×{h} px; it must be square (crop it to the same width and height)"
+        ));
+    }
+    Ok((kind, w, h))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::dds::tests::make_dds;
+
+    #[test]
+    fn decodes_uncompressed_and_dxt1() {
+        // make_dds: ARGB masks, filled with one byte value.
+        let img = decode_dds(&make_dds(8, 4, 1, 0x80)).unwrap();
+        assert_eq!((img.width, img.height), (8, 4));
+        assert_eq!(&img.rgba[..4], &[0x80, 0x80, 0x80, 0x80]);
+
+        let mut d = make_dds(8, 4, 1, 0);
+        d[84..88].copy_from_slice(b"DXT1");
+        d[88..108].fill(0);
+        d.truncate(128);
+        // Two blocks: c0 = pure red (0xF800), c1 = pure blue (0x001F), all texels index 0 / 1.
+        d.extend([0x00, 0xF8, 0x1F, 0x00, 0, 0, 0, 0]);
+        d.extend([0x00, 0xF8, 0x1F, 0x00, 0x55, 0x55, 0x55, 0x55]);
+        let img = decode_dds(&d).unwrap();
+        assert_eq!(&img.rgba[..4], &[255, 0, 0, 255]);
+        assert_eq!(&img.rgba[4 * 4..4 * 4 + 4], &[0, 0, 255, 255]);
+    }
+
+    #[test]
+    fn png_is_valid_and_render_is_deterministic() {
+        let png = render(None, [200, 40, 40], None);
+        assert_eq!(validate_icon(&png).unwrap(), (IconKind::Png, 256, 256));
+        assert_eq!(png, render(None, [200, 40, 40], None));
+        assert_ne!(png, render(None, [40, 40, 200], None));
+        // Round-trip through a decoder-free check: IHDR says RGBA 8-bit.
+        assert_eq!(&png[24..26], &[8, 6]);
+    }
+
+    fn png_header(w: u32, h: u32) -> Vec<u8> {
+        let mut b = b"\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR".to_vec();
+        b.extend(w.to_be_bytes());
+        b.extend(h.to_be_bytes());
+        b.extend([8, 6, 0, 0, 0]);
+        b
+    }
+
+    #[test]
+    fn icon_validation() {
+        assert_eq!(
+            validate_icon(&png_header(256, 256)).unwrap().0,
+            IconKind::Png
+        );
+        assert!(validate_icon(&png_header(256, 254)).is_ok(), "within 2 %");
+        assert!(
+            validate_icon(&png_header(256, 200))
+                .unwrap_err()
+                .to_string()
+                .contains("square")
+        );
+        assert!(validate_icon(&png_header(32, 32)).is_err());
+        assert!(validate_icon(&png_header(2048, 2048)).is_err());
+        assert!(validate_icon(b"<svg xmlns=\"http://www.w3.org/2000/svg\"/>").is_err());
+        let mut big = png_header(256, 256);
+        big.resize(MAX_ICON_BYTES + 1, 0);
+        assert!(validate_icon(&big).is_err());
+
+        // JPEG: SOI, APP0, SOF0 with 300×300.
+        let mut j = vec![0xFF, 0xD8, 0xFF, 0xE0, 0, 4, 0, 0];
+        j.extend([0xFF, 0xC0, 0, 11, 8, 0x01, 0x2C, 0x01, 0x2C, 3, 0, 0, 0]);
+        assert_eq!(validate_icon(&j).unwrap(), (IconKind::Jpeg, 300, 300));
+
+        // WebP lossless 128×128 and extended 512×512.
+        let mut w = b"RIFF\0\0\0\0WEBPVP8L\0\0\0\0".to_vec();
+        w.push(0x2F);
+        w.extend((127u32 | 127 << 14).to_le_bytes());
+        assert_eq!(validate_icon(&w).unwrap(), (IconKind::Webp, 128, 128));
+        let mut x = b"RIFF\0\0\0\0WEBPVP8X\0\0\0\0".to_vec();
+        x.extend([0, 0, 0, 0, 0xFF, 0x01, 0, 0xFF, 0x01, 0]);
+        assert_eq!(validate_icon(&x).unwrap(), (IconKind::Webp, 512, 512));
+        assert!(validate_icon(b"RIFF\0\0\0\0WEBPJUNK0000000").is_err());
+    }
+}

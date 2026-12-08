@@ -2,7 +2,7 @@
 //!
 //! The game's tars are old-style (v7, no `ustar` magic). We never re-create a tar: member data is
 //! overwritten **in place**, with the same length, so every header byte, the member order and the
-//! padding stay exactly as shipped. This is precisely how the Galaxy mod's wads differ from vanilla.
+//! padding stay exactly as shipped. This is exactly how the bundled robe mods (Zelo Nebula, Zelo Pink) differ from vanilla.
 
 use std::io::{Read, Write};
 

@@ -18,6 +18,13 @@
   --panel: rgba(20, 12, 6, 0.28);
   --panel-strong: rgba(20, 12, 6, 0.42);
   color-scheme: dark;
+
+  /* Height of the slim title bar the UI draws on Linux (0 where the native one is used). */
+  --titlebar: 0px;
+}
+
+:root.custom-titlebar {
+  --titlebar: 28px;
 }
 
 @font-face {
