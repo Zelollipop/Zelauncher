@@ -41,8 +41,8 @@ async function finish() {
 </script>
 
 <template>
-  <div class="setup stack">
-    <h1>Welcome to Zelauncher</h1>
+  <div class="setup stack ui">
+    <h1>Welcome to Zelauncher 2.0</h1>
     <p class="muted">Let's find Journey and your save folders. Setup only reads the game and save folders; it changes nothing there.</p>
 
     <div v-if="detecting" class="panel">Looking for Steam and Journey…</div>
@@ -78,5 +78,5 @@ async function finish() {
 </template>
 
 <style scoped>
-.setup { max-width: 760px; margin: 0 auto; padding: 2rem 1.5rem; }
+.setup { max-width: 760px; margin: 0 auto; padding: 90px 1.5rem 2rem; }
 </style>

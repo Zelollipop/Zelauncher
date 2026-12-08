@@ -45,6 +45,37 @@ the account's Steam `remote` folder plus the local (Proton prefix) folder. Detec
 the user edited them. Accounts that are no longer found are kept. Manual accounts get the id `custom-<n>`.
 Removing an account only changes the settings; no file is deleted.
 
+## UI (M5)
+The main view is a port of Arckoor's editor (`ui/src/components/editor/`, adapted from JourneySaveParserHtml):
+- an overview of four blocks, each showing the current choice large with its category (Level Select, Robe Select,
+  Scarf Length, Symbol Select) in small type underneath. Level and robe use the original Zelauncher's 100×100
+  icons at the glyph's size; levels without one (7 and up) show a square crop of Arckoor's art; one selector at a time
+  with a random pair of hand-drawn arrows, and *Back*;
+- the day/night background, chosen at random with the sunny theme most likely around noon (Arckoor's `useTheme`);
+- a collapsible navbar with the bouncing arrow;
+- *Export* and *Launch* (Launch arrives in M7) replace *Download*. When more than one account is registered, a small
+  "✦ account" marker centred under the buttons opens the list of accounts to play on; with one account it is hidden.
+
+Changes from Arckoor's behaviour:
+- **Fits the window:** Arckoor's sizes follow the window width only. Here fonts, art, arrows and spacing are also
+  limited by the height, so a launcher-sized window (default 1180×760) needs no scrolling.
+- **Choices are remembered:** level, robe, scarf and symbol are saved to the settings file as soon as they change.
+  Scarf dragging is batched (150 ms), and anything pending is saved when the window closes.
+- **Scarf:** the recommendation is the longest scarf possible when *entering* the level. It uses nathanj's tables,
+  with the row chosen by the generated save's symbol count. A dashed mark shows it on the scarf. Changing the level
+  or robe moves the scarf with that maximum when it was at the maximum, and lowers it when it would exceed the new
+  one. A longer scarf is allowed, with a note: other players can share glyphs during the level.
+- **Robe cloth:** uses curtains.js directly instead of vue-curtains. If WebGL is unavailable, too slow, or not ready
+  within 4 s, the static robe image is shown instead. Arckoor's vertex shader is loaded with `highp`, because some
+  WebKitGTK/ANGLE + driver setups (seen on an NVIDIA RTX 5080) run vertex `mediump` at 16 bits. There the noise
+  overflows to NaN and the cloth is not drawn at all.
+- There is no consent gate and no companions page: generated saves have no companions.
+
+`deno task check` (in `ui/`) runs `vue-tsc` in strict mode.
+
+Screenshot aid: build or serve the UI with `VITE_ZL_START_VIEW=level|robe|scarf|symbol|settings|about` to open
+that view at start. When unset, as in normal builds, it has no effect.
+
 ## Development
 ```sh
 cd ui && deno install                                    # once
@@ -54,7 +85,7 @@ deno run -A ui/node_modules/@tauri-apps/cli/tauri.js build --no-bundle   # relea
 To try the app without touching your real settings, run it with `XDG_CONFIG_HOME=<some temp dir>`.
 
 ## Measurements (M4, Linux, KDE Wayland)
-- Release binary: 4.9 MB. UI bundle: 83 KB JS + 3 KB CSS.
+- Release binary: 4.9 MB at M4, 6.6 MB at M5 with all art embedded (UI: 192 KB JS, 10 KB CSS, about 1.8 MB images and fonts).
 - Memory (PSS) is dominated by WebKitGTK: about 160 MB in the app process plus about 315 MB in the web process,
   even for this small page. `WEBKIT_DISABLE_DMABUF_RENDERER=1` moves memory between processes without lowering the
   total. To revisit in M8. Windows uses WebView2 instead.

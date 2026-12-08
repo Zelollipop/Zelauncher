@@ -1,54 +1,147 @@
-/* M4 base styles. Arckoor's editor styling is ported in M5. */
+/* Global styles ported from arckoor's JourneySaveParserHtml (app/assets/css/style.css, GPL-3.0),
+   plus launcher form controls in the same visual language. */
 :root {
-  --bg: #15110f;
-  --panel: #221b17;
-  --panel-2: #2c231e;
-  --text: #f1e6d6;
-  --muted: #b5a690;
-  --accent: #e0803a;
-  --accent-2: #f3d9a4;
-  --ok: #8fcf8a;
-  --bad: #ef7d6b;
-  --radius: 10px;
+  --color-text: #ffffff;
+
+  /* Arckoor's sizes grow with the window width only; a launcher window is short, so they are also
+     limited by its height (same maximums as Arckoor's). */
+  --font-size--default: clamp(16px, min(10px + 2.5vw, 4vh), 40px);
+  --font-size--subscript: clamp(13px, min(8.18px + 1.82vw, 2.8vh), 30px);
+  --font-size--section: clamp(18px, min(11.82px + 3.18vw, 4.8vh), 50px);
+  --font-size--heading: clamp(22px, min(14.55px + 4.2vw, 6.3vh), 65px);
+
+  /* Launcher-only sizes (settings, setup, small UI text). */
+  --font-size--ui: clamp(16px, 13px + 0.5vw, 21px);
+  --font-size--small: clamp(14px, 12px + 0.3vw, 17px);
+  --ok: #c9f5c1;
+  --bad: #ffd0c4;
+  --panel: rgba(20, 12, 6, 0.28);
+  --panel-strong: rgba(20, 12, 6, 0.42);
   color-scheme: dark;
-  font-family: system-ui, "Segoe UI", "Noto Sans", sans-serif;
-  font-size: 15px;
-  color: var(--text);
-  background: var(--bg);
 }
+
+@font-face {
+  font-family: "Eyeglass Condensed Bold";
+  src: url(./assets/arckoor/fonts/EyeglassCondensedBold.ttf);
+}
+
+@font-face {
+  font-family: Glyphs;
+  src: url(./assets/arckoor/fonts/glyphsFont.ttf);
+}
+
+body {
+  background: #bd9973;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+  background-position: center center;
+  background-size: cover;
+  color: var(--color-text);
+  font-family: "Eyeglass Condensed Bold", sans-serif;
+  margin: 0;
+}
+
+@media (max-aspect-ratio: 20/9) {
+  .light { background-image: url(./assets/arckoor/images/cmatw_sunny.webp); }
+  .dark { background-image: url(./assets/arckoor/images/cmatw_dark.webp); }
+}
+
+@media (min-aspect-ratio: 20/9) {
+  .light { background-image: url(./assets/arckoor/images/cmatw_sunny_wide.webp); }
+  .dark { background-image: url(./assets/arckoor/images/cmatw_dark_wide.webp); }
+}
+
+.hov {
+  transition: text-shadow 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease, border-radius 0.2s ease;
+}
+
+.hov:hover {
+  border-radius: 7px;
+  text-shadow: -2px 0px 20px #c5c4c2b9;
+}
+
+.hovLight:hover {
+  background-color: #eff2f51f;
+}
+
+.glyphDisplay {
+  font-family: "Glyphs", sans-serif;
+  margin: 10px;
+}
+
+.cursorPointer:hover {
+  cursor: pointer;
+}
+
+.enableSelection {
+  user-select: text;
+}
+
+html {
+  overflow-x: hidden;
+  user-select: none;
+}
+
+/* ---- Launcher controls in the same style ---- */
 * { box-sizing: border-box; }
-body { margin: 0; min-height: 100vh; }
-h1, h2, h3 { font-weight: 600; margin: 0 0 0.6em; }
-h1 { font-size: 1.5rem; letter-spacing: 0.04em; }
-h2 { font-size: 1.15rem; }
-h3 { font-size: 1rem; color: var(--accent-2); }
-p { margin: 0 0 0.8em; line-height: 1.45; }
-a { color: var(--accent-2); }
-button {
-  font: inherit; color: var(--text); background: var(--panel-2); border: 1px solid #4a3c33;
-  border-radius: 8px; padding: 0.45em 0.95em; cursor: pointer; transition: background 0.15s, border-color 0.15s;
+
+.ui { font-size: var(--font-size--ui); letter-spacing: 0.02em; }
+.ui h1 { font-size: var(--font-size--section); font-weight: normal; margin: 0 0 0.4em; }
+.ui h2 { font-size: calc(var(--font-size--ui) * 1.5); font-weight: normal; margin: 0 0 0.5em; }
+.ui h3 { font-size: calc(var(--font-size--ui) * 1.15); font-weight: normal; margin: 0 0 0.4em; }
+.ui p { margin: 0 0 0.7em; line-height: 1.35; }
+
+.panel {
+  background: var(--panel);
+  backdrop-filter: blur(6px);
+  border-radius: 7px;
+  padding: 1rem 1.25rem;
 }
-button:hover:not(:disabled) { border-color: var(--accent); }
-button:disabled { opacity: 0.45; cursor: default; }
-button.primary { background: var(--accent); border-color: var(--accent); color: #1b120c; font-weight: 600; }
-button.primary:hover:not(:disabled) { background: #ea9150; }
-button.link { background: none; border: none; color: var(--muted); padding: 0.3em 0.5em; }
-button.link:hover { color: var(--text); }
-button.danger:hover:not(:disabled) { border-color: var(--bad); color: var(--bad); }
+
+/* Arckoor's dashed-border button (consent / drop zone look). */
+.btn, .ui button {
+  font: inherit;
+  color: var(--color-text);
+  background: transparent;
+  border: 3px dashed #ffffff;
+  border-radius: 5px;
+  padding: 0.3em 0.9em;
+  cursor: pointer;
+  transition: transform 0.2s, background-color 0.2s, text-shadow 0.2s;
+}
+.btn:hover:not(:disabled), .ui button:hover:not(:disabled) { text-shadow: -2px 0px 20px #c5c4c2b9; background-color: #eff2f51f; }
+.btn:active:not(:disabled), .ui button:active:not(:disabled) { transform: scale(0.98); }
+.btn:disabled, .ui button:disabled { opacity: 0.4; cursor: default; }
+.btn.solid, .ui button.primary { border-style: solid; background: #ffffff26; }
+.btn.plain, .ui button.link { border-color: transparent; }
+.ui button.danger:hover:not(:disabled) { color: var(--bad); border-color: var(--bad); }
+
 input[type="text"], select {
-  font: inherit; color: var(--text); background: #120e0c; border: 1px solid #4a3c33;
-  border-radius: 8px; padding: 0.45em 0.7em; width: 100%;
+  font: inherit;
+  font-family: system-ui, sans-serif;
+  font-size: var(--font-size--small);
+  color: var(--color-text);
+  background: rgba(0, 0, 0, 0.25);
+  border: 2px dashed #ffffffb0;
+  border-radius: 5px;
+  padding: 0.45em 0.7em;
+  width: 100%;
 }
-input[type="text"]:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
-input[type="range"] { width: 100%; accent-color: var(--accent); }
-label { display: block; color: var(--muted); font-size: 0.9rem; margin-bottom: 0.3em; }
-.panel { background: var(--panel); border-radius: var(--radius); padding: 1.1rem 1.25rem; }
-.row { display: flex; gap: 0.6rem; align-items: center; }
+input[type="text"]:focus, select:focus { outline: none; border-style: solid; border-color: #fff; }
+select option { background: #3b2a1e; }
+label { display: block; font-size: var(--font-size--small); opacity: 0.9; margin-bottom: 0.3em; }
+
+.row { display: flex; gap: 0.7rem; align-items: center; }
 .row > .grow { flex: 1; min-width: 0; }
 .stack > * + * { margin-top: 0.9rem; }
-.muted { color: var(--muted); }
-.small { font-size: 0.85rem; }
-.mono { font-family: ui-monospace, "Cascadia Mono", "DejaVu Sans Mono", monospace; font-size: 0.85rem; word-break: break-all; }
+.muted { opacity: 0.8; }
+.small { font-size: var(--font-size--small); }
+.mono {
+  font-family: ui-monospace, "Cascadia Mono", "DejaVu Sans Mono", monospace;
+  font-size: calc(var(--font-size--small) * 0.85);
+  word-break: break-all;
+  user-select: text;
+}
 .ok { color: var(--ok); }
 .bad { color: var(--bad); }
-.status { min-height: 1.4em; font-size: 0.9rem; }
+.status { min-height: 1.4em; font-size: var(--font-size--small); }

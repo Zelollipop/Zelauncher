@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, State};
 use tauri_plugin_dialog::DialogExt;
 
-use crate::config::{Config, LevelArt, SaveChoice, SaveMode};
+use crate::config::{Config, SaveChoice, SaveMode};
 use crate::dirs::AppDirs;
 use crate::service::{self, AppError, AppResult, DetectionView, DirCheck, LevelInfo};
 
@@ -85,7 +85,6 @@ pub struct ExportResult {
 /// Changes to simple preferences (absent fields are left as they are).
 #[derive(Deserialize)]
 pub struct Preferences {
-    level_art: Option<LevelArt>,
     save_mode: Option<SaveMode>,
     save: Option<SaveChoice>,
 }
@@ -93,7 +92,7 @@ pub struct Preferences {
 #[tauri::command]
 pub fn app_info(state: State<'_, AppState>) -> AppInfo {
     AppInfo {
-        name: "Zelauncher",
+        name: "Zelauncher 2.0",
         version: env!("CARGO_PKG_VERSION"),
         license: env!("CARGO_PKG_LICENSE"),
         config_dir: state.dirs.config.clone(),
@@ -216,9 +215,6 @@ pub fn set_preferences(state: State<'_, AppState>, prefs: Preferences) -> AppRes
             if let Some(s) = prefs.save {
                 s.to_config()?;
                 c.save = s;
-            }
-            if let Some(a) = prefs.level_art {
-                c.level_art = a;
             }
             if let Some(m) = prefs.save_mode {
                 c.save_mode = m;

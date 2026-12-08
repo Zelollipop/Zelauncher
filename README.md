@@ -4,7 +4,7 @@ Lightweight, local, cross-platform (Windows + Linux/Proton) launcher for *Journe
 generates `SAVE.BIN` on the fly (level, robe color/tier, scarf length, wayfarer symbol), swaps custom robe
 textures with verified vanilla backups, and supports multiple Steam accounts.
 
-Status: **M4 complete** — engine crates plus the Tauri shell (first-run setup, accounts, settings, export). See [`docs/PHASE1.md`](docs/PHASE1.md) for the architecture and roadmap.
+Status: **M5 complete** — engine crates, Tauri shell, and Arckoor's editor UI ported (level-art toggle, scarf maximums, robe cloth animation). See [`docs/PHASE1.md`](docs/PHASE1.md) for the architecture and roadmap.
 
 ## Layout
 ```
@@ -25,6 +25,7 @@ Requirements: Rust stable (rustup), Deno 2.x, and on Linux the WebKitGTK 4.1 dev
 
 ```sh
 (cd ui && deno install)        # frontend dependencies, once
+(cd ui && deno task check)     # type-check the UI (vue-tsc, strict)
 deno run -A ui/node_modules/@tauri-apps/cli/tauri.js dev   # run the app (see docs/APP.md)
 cargo test                     # all tests (exhaustive: 50 127 combinations)
 cargo clippy --workspace --all-targets -- -D warnings

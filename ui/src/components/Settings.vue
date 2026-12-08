@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from "vue";
-import { api, errorText, type Config, type DirCheck, type LevelArt, type SaveMode } from "../api";
+import { api, errorText, type Config, type DirCheck, type SaveMode } from "../api";
 import DirField from "./DirField.vue";
 import AccountList from "./AccountList.vue";
 
@@ -18,12 +18,11 @@ async function run(p: Promise<Config>) {
     error.value = errorText(e);
   }
 }
-const setArt = (a: LevelArt) => run(api.setPreferences({ level_art: a }));
 const setMode = (m: SaveMode) => run(api.setPreferences({ save_mode: m }));
 </script>
 
 <template>
-  <div class="settings stack">
+  <div class="settings stack ui">
     <section class="panel stack">
       <h2>Journey folder</h2>
       <DirField kind="game" label="Game folder" :initial="props.config.game_dir" @change="game = $event" />
@@ -39,19 +38,6 @@ const setMode = (m: SaveMode) => run(api.setPreferences({ save_mode: m }));
     <section class="panel stack">
       <h2>Save targets</h2>
       <AccountList :config="props.config" @config="emit('config', $event)" />
-    </section>
-
-    <section class="panel stack">
-      <h2>Appearance</h2>
-      <label>Level artwork</label>
-      <div class="row">
-        <button type="button" :class="{ primary: props.config.level_art === 'arckoor' }" @click="setArt('arckoor')">
-          Arckoor's style
-        </button>
-        <button type="button" :class="{ primary: props.config.level_art === 'original' }" @click="setArt('original')">
-          Original Zelauncher art
-        </button>
-      </div>
     </section>
 
     <section class="panel stack">
@@ -75,5 +61,5 @@ const setMode = (m: SaveMode) => run(api.setPreferences({ save_mode: m }));
 </template>
 
 <style scoped>
-.settings { max-width: 820px; margin: 0 auto; padding: 1rem 1.25rem 2rem; }
+.settings { max-width: 820px; margin: 0 auto; padding: 90px 1.25rem 2rem; }
 </style>

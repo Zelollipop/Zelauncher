@@ -2,7 +2,6 @@
 // Every file/folder dialog is opened on the Rust side; the UI never passes a path that is written to.
 import { invoke } from "@tauri-apps/api/core";
 
-export type LevelArt = "arckoor" | "original";
 export type SaveMode = "full" | "arckoor";
 
 export interface SaveChoice {
@@ -26,7 +25,6 @@ export interface Config {
   game_dir: string | null;
   accounts: Account[];
   active_account: string | null;
-  level_art: LevelArt;
   save: SaveChoice;
   save_mode: SaveMode;
   robe: string | null;
@@ -99,7 +97,7 @@ export const api = {
     invoke<Config>("account_update", { id, label, saveDirs }),
   accountRemove: (id: string) => invoke<Config>("account_remove", { id }),
   accountSelect: (id: string) => invoke<Config>("account_select", { id }),
-  setPreferences: (prefs: { level_art?: LevelArt; save_mode?: SaveMode; save?: SaveChoice }) =>
+  setPreferences: (prefs: { save_mode?: SaveMode; save?: SaveChoice }) =>
     invoke<Config>("set_preferences", { prefs }),
   levels: () => invoke<LevelInfo[]>("levels"),
   exportSave: (save: SaveChoice) => invoke<ExportResult | null>("export_save", { save }),

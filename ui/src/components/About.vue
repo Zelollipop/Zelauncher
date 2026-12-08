@@ -7,11 +7,11 @@ onMounted(async () => (info.value = await api.appInfo()));
 </script>
 
 <template>
-  <div class="about stack">
+  <div class="about stack ui">
     <section class="panel stack">
-      <h2>Zelauncher {{ info?.version }}</h2>
-      <p>A local launcher for <em>Journey</em>. No telemetry, no network access.</p>
-      <p class="small muted">License: {{ info?.license }}</p>
+      <h2>Zelauncher 2.0</h2>
+      <p>A launcher for <em>Journey</em>.</p>
+      <p class="small muted">Build {{ info?.version }} (in development) · License: {{ info?.license }}</p>
     </section>
     <section class="panel stack">
       <h2>Credits</h2>
@@ -24,7 +24,14 @@ onMounted(async () => (info.value = await api.appInfo()));
         (Journey-Save-Editor), <strong>nathanj</strong> (scarf length tables), Peksa, Banj, Lovely Flight, Paleologos,
         aravshetikolava.
       </p>
-      <p class="small"><strong>Zelauncher</strong> (original) — level artwork. <strong>Galaxy</strong> — sample robe.</p>
+      <p class="small">
+        Fonts: Eyeglass Condensed Bold (via fontsgeek.com) and the Journey glyph font, as used by JourneySaveParserHtml.
+        Robe cloth animation: curtains.js (Martin Laxenaire, MIT) and simplex noise by Ashima Arts / Stefan Gustavson
+        (MIT).
+      </p>
+      <p class="small">
+        Successor of the original <strong>Zelauncher</strong> by Zelollipop, whose level and robe icons it reuses.
+      </p>
       <p class="small muted">Journey is © thatgamecompany / Annapurna Interactive. Unofficial, not affiliated.</p>
     </section>
     <section v-if="info" class="panel stack">
@@ -36,5 +43,5 @@ onMounted(async () => (info.value = await api.appInfo()));
 </template>
 
 <style scoped>
-.about { max-width: 760px; margin: 0 auto; padding: 1rem 1.25rem 2rem; }
+.about { max-width: 760px; margin: 0 auto; padding: 90px 1.25rem 2rem; }
 </style>

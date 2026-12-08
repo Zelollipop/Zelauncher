@@ -18,17 +18,6 @@ pub const MAX_SAVE_DIRS: usize = 4;
 /// Longest account label.
 pub const MAX_LABEL: usize = 64;
 
-/// Which level artwork the level picker shows.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum LevelArt {
-    /// Arckoor's JourneySaveParserHtml style.
-    #[default]
-    Arckoor,
-    /// The original Zelauncher artwork.
-    Original,
-}
-
 /// How generated saves are written (see `save_engine::PatchMode`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -119,8 +108,6 @@ pub struct Config {
     pub accounts: Vec<Account>,
     /// Selected account id.
     pub active_account: Option<String>,
-    /// Level art style.
-    pub level_art: LevelArt,
     /// Save being built.
     pub save: SaveChoice,
     /// How saves are written.
@@ -137,7 +124,6 @@ impl Default for Config {
             game_dir: None,
             accounts: Vec::new(),
             active_account: None,
-            level_art: LevelArt::default(),
             save: SaveChoice::default(),
             save_mode: SaveMode::default(),
             robe: None,
@@ -281,7 +267,7 @@ mod tests {
             }
         );
         let mut c = c;
-        c.level_art = LevelArt::Original;
+        c.save_mode = SaveMode::Arckoor;
         c.accounts.push(Account {
             id: "steam-123".into(),
             label: "Main".into(),
@@ -315,7 +301,11 @@ mod tests {
         assert_eq!(c.accounts[0].label, "ok");
         assert_eq!(c.accounts[0].save_dirs.len(), 1);
         assert_eq!(c.active_account.as_deref(), Some("ok"));
-        assert_eq!(c.level_art, LevelArt::Original);
+        assert_eq!(
+            c.save_mode,
+            SaveMode::Full,
+            "settings from older versions (level_art) are ignored"
+        );
     }
 
     #[test]
