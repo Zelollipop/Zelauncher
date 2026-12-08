@@ -1,5 +1,5 @@
 // App state shared by the views. The save choice is persisted through the backend (see persist()).
-import { reactive } from "vue";
+import { reactive, watch } from "vue";
 import { api, errorText, maxScarf, robeInfo, type Config, type LevelInfo, type RobeColor, type RobeList, type SaveChoice } from "./api";
 
 export const store = reactive({
@@ -78,14 +78,24 @@ export function levelName(level: number): string {
 
 // ---- Custom robes ----
 
-/** Reload the robe library (bundled + user robes, icons). */
+/** Reload the robe library (bundled + user robes, icons for the current colour and tier). */
 export async function loadRobes() {
+  const robe = store.save.robe;
   try {
-    store.robes = await api.robesList();
+    const list = await api.robesList(robe);
+    if (robe === store.save.robe) store.robes = list; // ignore answers overtaken by a newer tier
   } catch (e) {
     store.error = errorText(e);
   }
 }
+
+// Icons show the selected tier: refresh them when it changes (rendered once, then cached).
+watch(
+  () => store.save.robe,
+  () => {
+    if (store.robes) void loadRobes();
+  },
+);
 
 /** Colour of the robe being built. Custom robes are chosen separately for each colour. */
 export const robeColor = (): RobeColor => robeInfo(store.save.robe).color;

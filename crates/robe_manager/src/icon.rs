@@ -287,58 +287,66 @@ pub fn render(atlas: Option<&Image>, flat: [u8; 3], face: Option<&Image>) -> Vec
     encode_png(ICON_SIZE, ICON_SIZE, &rgba)
 }
 
-/// Original textures that icons fall back on (decoded from the vanilla backup, when there is one).
+/// The robe atlas of each robe value (save `robe` 0–6: red tiers 1–4, white tiers 2–4).
+pub const ROBE_ATLASES: [&str; 7] = [
+    "ClothPlayerAtlasRed0",
+    "ClothPlayerAtlasRed1",
+    "ClothPlayerAtlasRed2",
+    "ClothPlayerAtlasRed3",
+    "ClothPlayerAtlasWhite1",
+    "ClothPlayerAtlasWhite2",
+    "ClothPlayerAtlasWhite3",
+];
+
+/// Original textures that icons fall back on (from the vanilla backup or the verified game).
 #[derive(Debug, Clone, Default)]
 pub struct VanillaLook {
-    /// `ClothPlayerAtlasRed0`.
-    pub red_atlas: Option<Image>,
+    /// Atlas per robe value ([`ROBE_ATLASES`]).
+    pub atlases: [Option<Image>; 7],
     /// `Ninja` (the red character's face).
     pub red_face: Option<Image>,
-    /// `ClothPlayerAtlasWhite1`.
-    pub white_atlas: Option<Image>,
     /// `NinjaWhite` (the white character's face).
     pub white_face: Option<Image>,
 }
 
 impl VanillaLook {
-    /// Decode from DDS files (any may be missing or unreadable): red atlas, `Ninja`, white
-    /// atlas, `NinjaWhite`.
-    pub fn from_dds(dds: [Option<&[u8]>; 4]) -> VanillaLook {
-        let [ra, rf, wa, wf] = dds.map(|d| d.and_then(decode_dds));
+    /// The slots to read, in the order [`VanillaLook::from_dds`] takes them: the seven atlases,
+    /// then `Ninja` and `NinjaWhite`.
+    pub const SLOTS: [&'static str; 9] = [
+        "ClothPlayerAtlasRed0",
+        "ClothPlayerAtlasRed1",
+        "ClothPlayerAtlasRed2",
+        "ClothPlayerAtlasRed3",
+        "ClothPlayerAtlasWhite1",
+        "ClothPlayerAtlasWhite2",
+        "ClothPlayerAtlasWhite3",
+        "Ninja",
+        "NinjaWhite",
+    ];
+
+    /// Decode from DDS files in [`VanillaLook::SLOTS`] order (any may be missing or unreadable).
+    pub fn from_dds(dds: [Option<&[u8]>; 9]) -> VanillaLook {
+        let img = dds.map(|d| d.and_then(decode_dds));
+        let [a0, a1, a2, a3, a4, a5, a6, rf, wf] = img;
         VanillaLook {
-            red_atlas: ra,
+            atlases: [a0, a1, a2, a3, a4, a5, a6],
             red_face: rf,
-            white_atlas: wa,
             white_face: wf,
         }
     }
 }
 
-/// The original robe's icon in one colour: its atlas and face, or a plain robe colour with the
-/// drawn face when the textures are not available.
-pub fn render_original(base: &VanillaLook, white: bool) -> Vec<u8> {
-    if white {
-        render(
-            base.white_atlas.as_ref(),
-            WHITE_CLOTH,
-            base.white_face.as_ref(),
-        )
-    } else {
-        render(base.red_atlas.as_ref(), RED_CLOTH, base.red_face.as_ref())
-    }
-}
-
-/// Render a robe package's icon (see the module docs) for the white robe, without vanilla textures.
-/// Unreadable textures fall back to a neutral colour, so a listing never fails because of an icon.
+/// Render a robe package's icon (see the module docs) as a white tier-2 robe, without vanilla
+/// textures. Unreadable textures fall back to a neutral colour, so a listing never fails.
 pub fn render_robe_icon(robe: &Robe) -> Vec<u8> {
-    render_robe_icon_for(robe, true, &VanillaLook::default())
+    render_robe_icon_for(robe, 4, &VanillaLook::default())
 }
 
-/// The icon a robe shows with the white (`white == true`) or red robe: its own atlas for that
-/// colour, else the original one from `base` (else, for robes that change no atlas of either
-/// colour, the other colour's atlas or a plain colour), wearing the robe's own face for that colour
-/// (`NinjaWhite` / `Ninja`) or the original one.
-pub fn render_robe_icon_for(robe: &Robe, white: bool, base: &VanillaLook) -> Vec<u8> {
+/// The icon a robe shows for a robe value (0–6: red tiers 1–4, white tiers 2–4): the robe's own
+/// atlas for that tier, else the original one from `base`, else another of the robe's atlases of the
+/// same colour, else (robes that change no atlas of that colour) one of the other colour or a plain
+/// colour; wearing the robe's own face for that colour (`Ninja` / `NinjaWhite`) or the original one.
+pub fn render_robe_icon_for(robe: &Robe, robe_value: u8, base: &VanillaLook) -> Vec<u8> {
     let read = |id: &str| -> Option<Image> {
         if !robe.manifest.textures.contains_key(id) {
             return None;
@@ -347,28 +355,27 @@ pub fn render_robe_icon_for(robe: &Robe, white: bool, base: &VanillaLook) -> Vec
         let bytes = safe_fs::read_capped(&robe.texture_path(s), MAX_INPUT_FILE).ok()?;
         decode_dds(&bytes)
     };
-    let (w, r) = ICON_SOURCES.split_at(3);
-    let (own, other, base_atlas, base_face, face_id, plain) = if white {
-        (
-            w,
-            r,
-            &base.white_atlas,
-            &base.white_face,
-            "NinjaWhite",
-            WHITE_CLOTH,
-        )
+    let v = usize::from(robe_value.min(6));
+    let white = v >= 4;
+    let (same, other) = if white {
+        (&ROBE_ATLASES[4..], &ROBE_ATLASES[..4])
     } else {
-        (r, w, &base.red_atlas, &base.red_face, "Ninja", RED_CLOTH)
+        (&ROBE_ATLASES[..4], &ROBE_ATLASES[4..])
+    };
+    let (face_id, base_face, plain) = if white {
+        ("NinjaWhite", &base.white_face, WHITE_CLOTH)
+    } else {
+        ("Ninja", &base.red_face, RED_CLOTH)
     };
     let face = read(face_id);
     let face = face.as_ref().or(base_face.as_ref());
-    if let Some(img) = own.iter().find_map(|id| read(id)) {
+    if let Some(img) = read(ROBE_ATLASES[v]) {
         return render(Some(&img), plain, face);
     }
-    if let Some(a) = base_atlas {
+    if let Some(a) = &base.atlases[v] {
         return render(Some(a), plain, face);
     }
-    if let Some(img) = other.iter().find_map(|id| read(id)) {
+    if let Some(img) = same.iter().chain(other).find_map(|id| read(id)) {
         return render(Some(&img), plain, face);
     }
     let flat = if face.is_some() {

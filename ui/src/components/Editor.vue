@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The launcher's main view: Arckoor's editor flow (overview → one selector at a time, Back),
 // with Export / Launch instead of Download, and the account marker under them.
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 import { api, errorText } from "../api";
 import { store, setConfig } from "../store";
 import { theme } from "../theme";
@@ -10,6 +10,7 @@ import EditorLevelSelect from "./editor/LevelSelect.vue";
 import EditorRobeSelect from "./editor/RobeSelect.vue";
 import EditorScarfSelect from "./editor/ScarfSelect.vue";
 import EditorSymbolSelect from "./editor/SymbolSelect.vue";
+import LaunchSteps from "./LaunchSteps.vue";
 
 // Screenshot aid: VITE_ZL_START_VIEW=level|robe|scarf|symbol opens that selector (unset in normal builds).
 // `import` opens the robe screen with the import wizard.
@@ -17,6 +18,15 @@ const START_NAME = import.meta.env.VITE_ZL_START_VIEW === "import" ? "robe" : im
 const START = ["level", "robe", "scarf", "symbol"].indexOf(START_NAME ?? "");
 const active = ref<number | null>(START >= 0 ? START : null);
 const status = ref<{ text: string; kind: "ok" | "bad" } | null>(null);
+const launching = ref(false);
+const steps = ref<InstanceType<typeof LaunchSteps> | null>(null);
+
+async function launch() {
+  status.value = null;
+  launching.value = true;
+  await nextTick();
+  steps.value?.start();
+}
 
 // Save target: a small marker under the buttons, only when more than one account is registered.
 const accounts = computed(() => store.config?.accounts ?? []);
@@ -31,6 +41,8 @@ function onKey(e: KeyboardEvent) {
   if (e.key === "Escape") pickerOpen.value = false;
 }
 onMounted(() => {
+  // Screenshot aid: VITE_ZL_START_VIEW=launch runs Launch at start (unset in normal builds).
+  if (import.meta.env.VITE_ZL_START_VIEW === "launch") void launch();
   document.addEventListener("click", onDocClick);
   document.addEventListener("keydown", onKey);
 });
@@ -77,7 +89,7 @@ async function exportSave() {
       <div class="flex-container">
         <div v-if="active !== null" :class="theme.background + ' flex-item cursorPointer'" @click="active = null">Back</div>
         <div :class="theme.background + ' flex-item cursorPointer'" @click="exportSave">Export</div>
-        <div class="flex-item disabled" title="Arrives with the launch pipeline (M7)">Launch</div>
+        <div :class="theme.background + ' flex-item cursorPointer'" title="Install the robe, write the save and start Journey" @click="launch">Launch</div>
       </div>
       <div v-if="accounts.length > 1" ref="pickerEl" class="picker">
         <ul v-if="pickerOpen" class="menu" role="listbox" aria-label="Save target">
@@ -97,6 +109,7 @@ async function exportSave() {
           ✦ {{ activeAccount?.label ?? "Choose account" }}
         </button>
       </div>
+      <LaunchSteps v-if="launching" ref="steps" @done="launching = false" />
       <p v-if="status" class="status ui enableSelection" :class="status.kind">{{ status.text }}</p>
       <p v-if="store.error" class="status ui bad">{{ store.error }}</p>
     </div>
@@ -148,10 +161,6 @@ async function exportSave() {
   width: fit-content;
   text-align: center;
   padding: 0 10px;
-}
-
-.disabled {
-  opacity: 0.45;
 }
 
 .picker {

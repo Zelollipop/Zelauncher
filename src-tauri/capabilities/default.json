@@ -38,6 +38,12 @@
     "allow-window-minimize",
     "allow-window-toggle-maximize",
     "allow-window-close",
-    "allow-window-drag"
+    "allow-window-drag",
+    "allow-launch-check",
+    "allow-launch-robe",
+    "allow-launch-save",
+    "allow-launch-start",
+    "allow-save-backups-list",
+    "allow-save-backup-restore"
   ]
 }

@@ -81,6 +81,34 @@ pub fn known_vanilla(build_id: &str) -> Option<BTreeMap<String, FileRecord>> {
     Some(serde_json::from_str(json).expect("embedded manifest is valid"))
 }
 
+/// One texture as the game uses it, read straight from the game folder (read-only), but only if
+/// both its loose `.dds` and its `.D3D11x64` match `known` (the original files of that build): the
+/// vanilla DDS header with the pixels of the `.D3D11x64` (byte-identical to the wad member). For
+/// previews before a backup exists; `None` when anything differs or is missing.
+pub fn texture_from_game(
+    game_dir: &Path,
+    slot: &Slot,
+    known: &BTreeMap<String, FileRecord>,
+) -> Option<Vec<u8>> {
+    let read = |rel: String| -> Option<Vec<u8>> {
+        let rec = known.get(&rel)?;
+        let p = safe_fs::contained_path(game_dir, Path::new(&rel)).ok()?;
+        let bytes = safe_fs::read_capped(&p, MAX_GAME_FILE).ok()?;
+        (bytes.len() as u64 == rec.size && safe_fs::sha256_hex(&bytes) == rec.sha256)
+            .then_some(bytes)
+    };
+    let dds = read(slot.dds_rel())?;
+    let wrapped = read(slot.wrapped_rel())?;
+    let info = DdsInfo::parse(&dds).ok()?;
+    let start = wrapped.len().checked_sub(info.data_len)?;
+    Some([&dds[..info.header_len], &wrapped[start..]].concat())
+}
+
+/// [`texture_from_game`] for a build with embedded known-vanilla hashes.
+pub fn known_texture_from_game(game_dir: &Path, build_id: &str, slot: &Slot) -> Option<Vec<u8>> {
+    texture_from_game(game_dir, slot, &known_vanilla(build_id)?)
+}
+
 /// A build id usable as a directory name.
 pub fn valid_build_id(id: &str) -> bool {
     !id.is_empty()
@@ -357,6 +385,11 @@ impl VanillaBackup {
     /// the loose `.dds`, whose pixels differ). Reads only that wad and that header, each checked
     /// against the manifest, so it is much lighter than [`VanillaBackup::load`].
     pub fn game_texture(&self, slot: &Slot) -> Result<Vec<u8>, Error> {
+        Ok(self.game_textures(&[slot])?.remove(0))
+    }
+
+    /// [`VanillaBackup::game_texture`] for several slots, reading each wad once.
+    pub fn game_textures(&self, slots: &[&Slot]) -> Result<Vec<Vec<u8>>, Error> {
         let m = &self.manifest;
         let check = |rel: &str, bytes: &[u8]| -> Result<(), Error> {
             match m.files.get(rel) {
@@ -371,33 +404,48 @@ impl VanillaBackup {
                 ))),
             }
         };
-        let layout = m
-            .slots
-            .get(slot.id)
-            .ok_or_else(|| Error::BackupCorrupt(format!("manifest lacks slot {}", slot.id)))?;
-        let p = self.dir.join("wads").join(slot.wad.file_name());
-        let gz = safe_fs::read_capped(&p, MAX_GAME_FILE).map_err(|e| Error::io(&p, e))?;
-        check(&slot.wad.rel_path(), &gz)?;
-        let w = wad::Wad::from_gz(&gz).map_err(|e| Error::BackupCorrupt(e.to_string()))?;
-        let wrapped = w
-            .data(&slot.member())
-            .ok_or_else(|| Error::BackupCorrupt(format!("missing {}", slot.member())))?;
-        let p = self.dir.join("dds").join(format!("{}.dds", slot.id));
-        let dds = safe_fs::read_capped(&p, MAX_GAME_FILE).map_err(|e| Error::io(&p, e))?;
-        check(&slot.dds_rel(), &dds)?;
-        if wrapped.len() != layout.wrapper_header_len + layout.data_len
-            || dds.len() < layout.dds_header_len
-        {
-            return Err(Error::BackupCorrupt(format!(
-                "layout mismatch for {}",
-                slot.id
-            )));
+        let mut wads: BTreeMap<Wad, wad::Wad> = BTreeMap::new();
+        let mut out = Vec::with_capacity(slots.len());
+        for slot in slots {
+            let layout = m
+                .slots
+                .get(slot.id)
+                .ok_or_else(|| Error::BackupCorrupt(format!("manifest lacks slot {}", slot.id)))?;
+            let w = match wads.entry(slot.wad) {
+                std::collections::btree_map::Entry::Occupied(e) => e.into_mut(),
+                std::collections::btree_map::Entry::Vacant(e) => {
+                    let p = self.dir.join("wads").join(slot.wad.file_name());
+                    let gz =
+                        safe_fs::read_capped(&p, MAX_GAME_FILE).map_err(|e| Error::io(&p, e))?;
+                    check(&slot.wad.rel_path(), &gz)?;
+                    e.insert(
+                        wad::Wad::from_gz(&gz).map_err(|e| Error::BackupCorrupt(e.to_string()))?,
+                    )
+                }
+            };
+            let wrapped = w
+                .data(&slot.member())
+                .ok_or_else(|| Error::BackupCorrupt(format!("missing {}", slot.member())))?;
+            let p = self.dir.join("dds").join(format!("{}.dds", slot.id));
+            let dds = safe_fs::read_capped(&p, MAX_GAME_FILE).map_err(|e| Error::io(&p, e))?;
+            check(&slot.dds_rel(), &dds)?;
+            if wrapped.len() != layout.wrapper_header_len + layout.data_len
+                || dds.len() < layout.dds_header_len
+            {
+                return Err(Error::BackupCorrupt(format!(
+                    "layout mismatch for {}",
+                    slot.id
+                )));
+            }
+            out.push(
+                [
+                    &dds[..layout.dds_header_len],
+                    &wrapped[layout.wrapper_header_len..],
+                ]
+                .concat(),
+            );
         }
-        Ok([
-            &dds[..layout.dds_header_len],
-            &wrapped[layout.wrapper_header_len..],
-        ]
-        .concat())
+        Ok(out)
     }
 
     /// Load into memory and verify **every** original file can be reproduced exactly.

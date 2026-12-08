@@ -10,7 +10,9 @@
 pub mod commands;
 pub mod config;
 pub mod dirs;
+pub mod launch;
 pub mod robes;
+pub mod saves;
 pub mod service;
 
 /// Names of all commands, shared by `build.rs` (permissions) and the handler.
@@ -48,6 +50,12 @@ pub const COMMANDS: &[&str] = &[
     "window_toggle_maximize",
     "window_close",
     "window_drag",
+    "launch_check",
+    "launch_robe",
+    "launch_save",
+    "launch_start",
+    "save_backups_list",
+    "save_backup_restore",
 ];
 
 /// Start the app.
@@ -125,6 +133,12 @@ pub fn run() {
             commands::window_toggle_maximize,
             commands::window_close,
             commands::window_drag,
+            commands::launch_check,
+            commands::launch_robe,
+            commands::launch_save,
+            commands::launch_start,
+            commands::save_backups_list,
+            commands::save_backup_restore,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Zelauncher");

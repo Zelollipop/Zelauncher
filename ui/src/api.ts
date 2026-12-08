@@ -91,8 +91,7 @@ export interface RobeView {
   bundled: boolean;
   red: boolean; // shown with the red robe
   white: boolean; // shown with the white robe
-  icon_red: string; // data URL
-  icon_white: string;
+  icon: string; // data URL, for the robe value (colour and tier) the list was asked for
   custom_icon: boolean;
   textures: number;
 }
@@ -100,7 +99,6 @@ export interface RobeView {
 export interface RobeList {
   robes: RobeView[];
   broken: { folder: string; error: string }[];
-  original_icons: { red: string; white: string } | null;
   warnings: string[];
 }
 
@@ -130,6 +128,25 @@ export interface VanillaStatus {
   message: string;
 }
 
+export interface StepResult {
+  status: "ok" | "blocked" | "failed";
+  detail: string;
+  action: "ignore_account" | "force_robe" | "allow_unknown" | null;
+}
+
+export interface BackupView {
+  name: string;
+  time_ms: number;
+  kind: "steam" | "local";
+  summary: string | null;
+}
+
+export interface AccountBackups {
+  account_id: string;
+  label: string;
+  backups: BackupView[];
+}
+
 export const api = {
   appInfo: () => invoke<AppInfo>("app_info"),
   getState: () => invoke<StateView>("get_state"),
@@ -149,7 +166,7 @@ export const api = {
     invoke<Config>("set_preferences", { prefs }),
   levels: () => invoke<LevelInfo[]>("levels"),
   exportSave: (save: SaveChoice) => invoke<ExportResult | null>("export_save", { save }),
-  robesList: () => invoke<RobeList>("robes_list"),
+  robesList: (robe: number) => invoke<RobeList>("robes_list", { robe }),
   robeSelect: (color: RobeColor, id: string | null) => invoke<Config>("robe_select", { color, id }),
   robeImportPick: (kind: "folder" | "files", allowUnknown = false) =>
     invoke<ImportReport | null>("robe_import_pick", { kind, allowUnknown }),
@@ -167,6 +184,14 @@ export const api = {
   windowToggleMaximize: () => invoke<void>("window_toggle_maximize"),
   windowClose: () => invoke<void>("window_close"),
   windowDrag: () => invoke<void>("window_drag"),
+  launchCheck: (ignoreAccount: boolean) => invoke<StepResult>("launch_check", { ignoreAccount }),
+  launchRobe: (save: SaveChoice, force: boolean, allowUnknown: boolean) =>
+    invoke<StepResult>("launch_robe", { save, force, allowUnknown }),
+  launchSave: (save: SaveChoice) => invoke<StepResult>("launch_save", { save }),
+  launchStart: () => invoke<StepResult>("launch_start"),
+  saveBackupsList: () => invoke<AccountBackups[]>("save_backups_list"),
+  saveBackupRestore: (accountId: string, name: string) =>
+    invoke<string>("save_backup_restore", { accountId, name }),
 };
 
 /** Shown wherever users choose their own robe picture. */
@@ -182,9 +207,6 @@ export function errorText(e: unknown): string {
 }
 
 export type RobeColor = "red" | "white";
-
-/** A robe's icon for the given colour. */
-export const robeIcon = (r: RobeView, color: RobeColor) => (color === "white" ? r.icon_white : r.icon_red);
 
 /** Robe raw value → color/tier, as in save_engine (0–3 red 1–4, 4–6 white 2–4). */
 export function robeInfo(raw: number): { color: "red" | "white"; tier: number } {

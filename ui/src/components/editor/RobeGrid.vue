@@ -2,7 +2,7 @@
 // The robe library under the cloth view: Original Robe, the bundled robes, the user's robes and a "+"
 // tile that opens the import wizard. Right-click (or the ⋯ button) on a robe opens its menu.
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
-import { api, errorText, ICON_GUIDELINES, robeIcon, type RobeView } from "../../api";
+import { api, errorText, ICON_GUIDELINES, type RobeView } from "../../api";
 import { store, loadRobes, selectRobe, setConfig, robeColor, chosenRobe } from "../../store";
 import { originalRobeIcons } from "../../images";
 import ImportWizard from "../ImportWizard.vue";
@@ -15,9 +15,9 @@ const selected = computed(() => chosenRobe(color.value)?.id ?? null);
 const notice = ref("");
 // The Original tile follows the robe colour chosen above.
 const originalColor = color;
-const originalIcon = computed(() => (store.robes?.original_icons ?? originalRobeIcons)[originalColor.value]);
+const originalIcon = computed(() => originalRobeIcons[originalColor.value]);
 // The old Zelauncher's white.png faces the other way from red.png: mirror it so both face the same way.
-const mirrorOriginal = computed(() => !store.robes?.original_icons && originalColor.value === "white");
+const mirrorOriginal = computed(() => originalColor.value === "white");
 const error = ref("");
 
 // Screenshot aid: VITE_ZL_START_VIEW=import opens the wizard (unset in normal builds).
@@ -151,7 +151,7 @@ const tooltip = (r: RobeView) => (r.author ? `${r.name} — by ${r.author}` : r.
         @click="selectRobe(r.id)"
         @contextmenu.prevent="openMenu(r.id)"
       >
-        <img :src="robeIcon(r, color)" alt="" @dragstart.prevent />
+        <img :src="r.icon" alt="" @dragstart.prevent />
         <span class="name">{{ r.name }}</span>
         <button type="button" class="more" title="Robe options" @click.stop="openMenu(r.id)">⋯</button>
         <ul v-if="menuFor === r.id" class="menu" @click.stop>
@@ -198,7 +198,7 @@ const tooltip = (r: RobeView) => (r.author ? `${r.name} — by ${r.author}` : r.
     <Modal v-if="iconFor" :title="`Icon · ${iconFor.name}`" @close="iconFor = null">
       <div class="stack">
         <div class="row">
-          <img :src="robeIcon(iconFor, color)" alt="Current icon" class="preview" @dragstart.prevent />
+          <img :src="iconFor.icon" alt="Current icon" class="preview" @dragstart.prevent />
           <ul class="guide small muted grow">
             <li v-for="g in ICON_GUIDELINES" :key="g">{{ g }}</li>
           </ul>

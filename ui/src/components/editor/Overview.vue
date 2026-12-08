@@ -3,8 +3,8 @@
 // robe, the number, the glyph) with its category in small type underneath.
 import { computed } from "vue";
 import { theme } from "../../theme";
-import { store, levelName, activeRobe, robeColor } from "../../store";
-import { robeIcon, robeInfo } from "../../api";
+import { store, levelName, activeRobe } from "../../store";
+import { robeInfo } from "../../api";
 import { levelArt, levelIcons, robeIcons } from "../../images";
 
 const emit = defineEmits<{ enable: [i: number] }>();
@@ -37,7 +37,7 @@ const glyph = computed(() => String.fromCharCode(0xf101 + store.save.symbol));
       <div class="value robeValue">
         <img class="icon" :src="robeIcons[store.save.robe]" :alt="robeText" @dragstart.prevent />
         <!-- Custom robe textures: a small mark with the robe's icon. -->
-        <img v-if="custom" class="badge" :src="robeIcon(custom, robeColor())" alt="" @dragstart.prevent />
+        <img v-if="custom" class="badge" :src="custom.icon" alt="" @dragstart.prevent />
       </div>
       <span class="label">Robe Select</span>
     </div>

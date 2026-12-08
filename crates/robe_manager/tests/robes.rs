@@ -727,3 +727,20 @@ fn game_texture_comes_from_the_wad() {
     std::fs::write(&p, gz).unwrap();
     assert!(matches!(b.game_texture(s), Err(Error::BackupCorrupt(_))));
 }
+
+#[test]
+fn texture_from_a_verified_game() {
+    let env = Env::new();
+    let known = robe_manager::vanilla::manifest_of(&env.game(), BUILD)
+        .unwrap()
+        .files;
+    let s = slot("Ninja");
+    let t = robe_manager::vanilla::texture_from_game(&env.game(), s, &known).unwrap();
+    // Same as the backup would give: the loose header, the wad pixels.
+    env.backup();
+    let b = VanillaBackup::open(&env.backups(), BUILD).unwrap();
+    assert_eq!(t, b.game_texture(s).unwrap());
+    // A changed file (another mod) is not used.
+    env.write(&format!("game/{}", s.wrapped_rel()), &[1u8; 300]);
+    assert!(robe_manager::vanilla::texture_from_game(&env.game(), s, &known).is_none());
+}

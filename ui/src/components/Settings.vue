@@ -4,6 +4,7 @@ import { api, errorText, type Config, type DirCheck, type SaveMode } from "../ap
 import DirField from "./DirField.vue";
 import AccountList from "./AccountList.vue";
 import VanillaPanel from "./VanillaPanel.vue";
+import SaveBackups from "./SaveBackups.vue";
 
 const props = defineProps<{ config: Config }>();
 const emit = defineEmits<{ config: [c: Config] }>();
@@ -39,6 +40,11 @@ const setMode = (m: SaveMode) => run(api.setPreferences({ save_mode: m }));
     <section class="panel stack">
       <h2>Save targets</h2>
       <AccountList :config="props.config" @config="emit('config', $event)" />
+    </section>
+
+    <section class="panel stack">
+      <h2>Save backups</h2>
+      <SaveBackups />
     </section>
 
     <section class="panel stack">

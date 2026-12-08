@@ -69,16 +69,19 @@ character's face in `Ninja` (Pink: a toothy smile; Nebula: a grin and white eyes
 ### Icons (`icon.rs`)
 - **Rendered:** a 256×256 PNG of a hooded robe silhouette (like the original Zelauncher's robe icons) dressed in the
   left half of a robe atlas: plain cloth at the top, the hem pattern (atlas x ≈ 360–512: triangles and bands) at the
-  bottom, running across the robe. Each robe has a red and a white icon:
-  - cloth: the robe's own atlas for that colour (Red0–3 / White1–3), else the original one (`ClothPlayerAtlasRed0` /
-    `ClothPlayerAtlasWhite1`), else, for robes that change no atlas at all, the other colour's atlas or a plain colour;
+  bottom, running across the robe. The icon follows the selected colour and tier (save `robe` value 0–6: red tiers
+  1–4 = `ClothPlayerAtlasRed0–3`, white tiers 2–4 = `ClothPlayerAtlasWhite1–3`), so the grid shows each robe as it
+  will look in that tier:
+  - cloth: the robe's own atlas for that tier, else the original one (the robe leaves that tier as it is), else
+    another of its atlases of that colour, else one of the other colour or a plain colour;
   - face: the robe's own `Ninja` / `NinjaWhite`, else the original one. The face sits at the same place in both
     textures (x ≈ 384–634, y ≈ 680–870 of 2048×1024) and is stored upside down (eyes below the mouth).
   The original textures come from the vanilla backup (`VanillaBackup::game_texture`: wad pixels with the DDS header,
   each file checked against the manifest; the loose `.dds` files have different pixels and even a different layout).
-  Before a backup exists, the plain robe colours and a drawn face are used, and the Original tile shows the old
-  Zelauncher pictures. Uncompressed 32-bit and DXT1 textures are decoded (top mip only). The output depends only on
-  the textures (tested), and the app caches it per content key, colour and backup.
+  Before a backup exists they are read from the game folder itself (read-only, `texture_from_game`), only when those
+  files match the embedded original hashes of the build; otherwise plain robe colours and a drawn face are used.
+  The Original tile always shows the old Zelauncher pictures (`red.png`, mirrored `white.png`). Uncompressed 32-bit and DXT1 textures are decoded (top mip only). The output depends only on
+  the textures (tested), and the app caches it per content key, robe value and source of the originals.
 - **Custom:** `RobeStore::set_icon` / `reset_icon`. Accepted: PNG, JPEG or WebP by magic bytes (never SVG), ≤ 2 MB,
   64–1024 px, square within 2 %. User robes keep it next to the manifest; bundled robes keep it in
   `<data dir>/robes/.icons/<id>/` (dot folders are not listed as robes), never in the app's resources.

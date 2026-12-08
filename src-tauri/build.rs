@@ -34,6 +34,12 @@ const COMMANDS: &[&str] = &[
     "window_toggle_maximize",
     "window_close",
     "window_drag",
+    "launch_check",
+    "launch_robe",
+    "launch_save",
+    "launch_start",
+    "save_backups_list",
+    "save_backup_restore",
 ];
 
 fn main() {

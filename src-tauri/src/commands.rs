@@ -287,13 +287,13 @@ fn game(config: &Config) -> AppResult<(PathBuf, Option<String>)> {
 pub async fn robes_list(
     state: State<'_, AppState>,
     robes: State<'_, Robes>,
+    robe: u8,
 ) -> AppResult<RobeList> {
-    let build = state
-        .config()
-        .game_dir
-        .as_deref()
-        .and_then(steam_manager::game_build_id);
-    Ok(robes.lib()?.list(build.as_deref()))
+    let game_dir = state.config().game_dir;
+    let build = game_dir.as_deref().and_then(steam_manager::game_build_id);
+    Ok(robes
+        .lib()?
+        .list(game_dir.as_deref(), build.as_deref(), robe))
 }
 
 /// Choose the robe used with the red (`color == "red"`) or white robe; `None` = the original.
@@ -521,4 +521,152 @@ pub fn window_close(window: tauri::WebviewWindow) -> AppResult<()> {
 #[tauri::command]
 pub fn window_drag(window: tauri::WebviewWindow) -> AppResult<()> {
     window.start_dragging().map_err(|e| AppError(e.to_string()))
+}
+
+// ---- Launch (M7): the UI runs these in order and shows each result ----
+
+use crate::launch::{self as pipeline, StepResult};
+
+fn running() -> bool {
+    steam_manager::is_journey_running(&steam_manager::HostEnv::detect())
+}
+
+/// Step 1: game folder, Steam, Journey not running, Steam's account.
+#[tauri::command]
+pub async fn launch_check(
+    state: State<'_, AppState>,
+    ignore_account: bool,
+) -> AppResult<StepResult> {
+    let env = steam_manager::HostEnv::detect();
+    let d = steam_manager::detect(&env);
+    let running = steam_manager::is_journey_running(&env);
+    Ok(pipeline::check(
+        &state.config(),
+        &d,
+        running,
+        ignore_account,
+    ))
+}
+
+/// Step 2: the robe chosen for the colour of `save`, or the original.
+#[tauri::command]
+pub async fn launch_robe(
+    state: State<'_, AppState>,
+    robes: State<'_, Robes>,
+    save: SaveChoice,
+    force: bool,
+    allow_unknown: bool,
+) -> AppResult<StepResult> {
+    if running() {
+        return Ok(StepResult::failed("Journey is running: close it first."));
+    }
+    let lib = robes.lib()?;
+    let cfg = state.config();
+    let (game_dir, build) = game(&cfg)?;
+    let white = save.to_config()?.robe.color() == save_engine::RobeColor::White;
+    let robe = if white {
+        &cfg.robe_white
+    } else {
+        &cfg.robe_red
+    };
+    Ok(
+        match lib.apply_for_launch(
+            &game_dir,
+            build.as_deref(),
+            robe.as_deref(),
+            white,
+            force,
+            allow_unknown,
+        ) {
+            Ok(text) => StepResult::ok(text),
+            Err(e) => pipeline::robe_error(&e),
+        },
+    )
+}
+
+/// Step 3: write `save` into the account's save folders (backing up what was there).
+#[tauri::command]
+pub async fn launch_save(state: State<'_, AppState>, save: SaveChoice) -> AppResult<StepResult> {
+    if running() {
+        return Ok(StepResult::failed("Journey is running: close it first."));
+    }
+    let cfg = state.config();
+    let Some((id, dirs)) = pipeline::save_target(&cfg) else {
+        return Ok(StepResult::failed("Choose the account to play on first."));
+    };
+    let label = cfg.active().map(|a| a.label.clone()).unwrap_or_default();
+    let generated = service::generate(save, &cfg)?;
+    let backups = crate::saves::Backups::new(&state.dirs.save_backups(), &id)?;
+    Ok(match backups.write_save(&dirs, &generated.bytes) {
+        Ok(w) => {
+            let mut detail = pipeline::saved_detail(&label, &w);
+            if !generated.scarf_reachable {
+                detail.push_str(" (scarf longer than possible at this level start)");
+            }
+            StepResult::ok(detail)
+        }
+        Err(e) => StepResult::failed(e.0),
+    })
+}
+
+/// Step 4: start Journey through Steam.
+#[tauri::command]
+pub async fn launch_start() -> AppResult<StepResult> {
+    let env = steam_manager::HostEnv::detect();
+    let d = steam_manager::detect(&env);
+    let Some(install) = d.install else {
+        return Ok(StepResult::failed("Steam was not found."));
+    };
+    let plan = steam_manager::launch_plan(&env, &install, None);
+    Ok(match steam_manager::launch(&plan) {
+        Ok(c) => StepResult::ok(format!("Started through {}", c.program.display())),
+        Err(e) => StepResult::failed(e.to_string()),
+    })
+}
+
+/// One account's save backups.
+#[derive(Serialize)]
+pub struct AccountBackups {
+    account_id: String,
+    label: String,
+    backups: Vec<crate::saves::BackupView>,
+}
+
+#[tauri::command]
+pub fn save_backups_list(state: State<'_, AppState>) -> AppResult<Vec<AccountBackups>> {
+    let cfg = state.config();
+    cfg.accounts
+        .iter()
+        .map(|a| {
+            Ok(AccountBackups {
+                account_id: a.id.clone(),
+                label: a.label.clone(),
+                backups: crate::saves::Backups::new(&state.dirs.save_backups(), &a.id)?.views(),
+            })
+        })
+        .collect()
+}
+
+/// Put a backed-up save back into the account's save folders (the current save is backed up first).
+#[tauri::command]
+pub async fn save_backup_restore(
+    state: State<'_, AppState>,
+    account_id: String,
+    name: String,
+) -> AppResult<String> {
+    if running() {
+        return Err(AppError("Journey is running: close it first.".into()));
+    }
+    let cfg = state.config();
+    let account = cfg
+        .accounts
+        .iter()
+        .find(|a| a.id == account_id)
+        .ok_or_else(|| AppError(format!("no account {account_id:?}")))?;
+    let backups = crate::saves::Backups::new(&state.dirs.save_backups(), &account.id)?;
+    let bytes = backups.read(&name)?;
+    save_engine::validate(&bytes)
+        .map_err(|e| AppError(format!("the backup is not a valid save: {e}")))?;
+    let w = backups.write_save(&account.save_dirs, &bytes)?;
+    Ok(pipeline::saved_detail(&account.label, &w))
 }

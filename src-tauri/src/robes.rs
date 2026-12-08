@@ -43,10 +43,9 @@ pub struct RobeView {
     pub red: bool,
     /// Shown with the white robe.
     pub white: bool,
-    /// Icon for the red robe as a data URL (the user's picture, or rendered from the textures).
-    pub icon_red: String,
-    /// Icon for the white robe.
-    pub icon_white: String,
+    /// Icon for the robe value the list was asked for, as a data URL (the user's picture, or
+    /// rendered from the textures for that colour and tier).
+    pub icon: String,
     /// The icon is the user's own picture.
     pub custom_icon: bool,
     /// Number of replaced textures.
@@ -69,19 +68,8 @@ pub struct RobeList {
     pub robes: Vec<RobeView>,
     /// Damaged packages.
     pub broken: Vec<BrokenView>,
-    /// Icons of the original robe (red, white), rendered from the vanilla backup when there is one.
-    pub original_icons: Option<OriginalIcons>,
     /// Problems unpacking the bundled robes.
     pub warnings: Vec<String>,
-}
-
-/// The original robe's icon in each colour.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct OriginalIcons {
-    /// From `ClothPlayerAtlasRed0`.
-    pub red: String,
-    /// From `ClothPlayerAtlasWhite1`.
-    pub white: String,
 }
 
 /// State of the vanilla texture backup.
@@ -203,90 +191,95 @@ impl RobeLib {
         warnings
     }
 
-    /// Icons for (red, white) and whether they are the user's picture.
-    /// The original robes and faces from the backup of `build` (cached; empty without a backup),
-    /// with a key that changes when the backup appears.
-    fn vanilla_look(&self, build_id: Option<&str>) -> (String, Arc<VanillaLook>) {
+    /// The original robes and faces icons fall back on, with a key that changes with their source:
+    /// the backup of `build` when there is one, else the game folder itself if its files are the
+    /// known originals of that build (read-only), else nothing. Cached.
+    fn vanilla_look(
+        &self,
+        game_dir: Option<&Path>,
+        build_id: Option<&str>,
+    ) -> (String, Arc<VanillaLook>) {
         let backup = build_id.and_then(|b| VanillaBackup::open(&self.vanilla_root, b).ok());
-        let key = format!("{}:{}", build_id.unwrap_or(""), backup.is_some());
+        let from_game = backup.is_none()
+            && build_id.is_some_and(|b| robe_manager::vanilla::known_vanilla(b).is_some())
+            && game_dir.is_some();
+        let source = if backup.is_some() {
+            "backup"
+        } else if from_game {
+            "game"
+        } else {
+            "none"
+        };
+        let key = format!("{}:{source}", build_id.unwrap_or(""));
         let mut cache = self.vanilla_look.lock().expect("vanilla look lock");
         if let Some((k, b)) = &*cache
             && *k == key
         {
             return (key, b.clone());
         }
-        let base = backup
-            .map(|backup| {
-                // The pixels the game uses (from the wads), not the loose source files.
-                let read = |id: &str| {
-                    let s = robe_manager::slots::slot(id)?;
-                    backup.game_texture(s).ok()
-                };
-                let t = [
-                    "ClothPlayerAtlasRed0",
-                    "Ninja",
-                    "ClothPlayerAtlasWhite1",
-                    "NinjaWhite",
-                ]
-                .map(read);
-                VanillaLook::from_dds([0, 1, 2, 3].map(|i| t[i].as_deref()))
-            })
-            .unwrap_or_default();
+        // The pixels the game uses (from the wads), never the loose source files.
+        let slots = VanillaLook::SLOTS.map(|id| robe_manager::slots::slot(id).expect("known slot"));
+        let t: [Option<Vec<u8>>; 9] = match (&backup, game_dir, build_id) {
+            (Some(b), _, _) => match b.game_textures(&slots) {
+                Ok(v) => {
+                    let mut it = v.into_iter();
+                    std::array::from_fn(|_| it.next())
+                }
+                Err(_) => Default::default(),
+            },
+            (None, Some(g), Some(build)) if from_game => {
+                slots.map(|s| robe_manager::vanilla::known_texture_from_game(g, build, s))
+            }
+            _ => Default::default(),
+        };
+        let base = VanillaLook::from_dds(std::array::from_fn(|i| t[i].as_deref()));
         let base = Arc::new(base);
         *cache = Some((key.clone(), base.clone()));
         (key, base)
     }
 
-    /// Icons for (red, white) and whether they are the user's picture.
-    fn icons_of(&self, robe: &Robe, base: &VanillaLook, base_key: &str) -> (String, String, bool) {
+    /// The icon for a robe value (0–6) and whether it is the user's picture.
+    fn icon_of(
+        &self,
+        robe: &Robe,
+        value: u8,
+        base: &VanillaLook,
+        base_key: &str,
+    ) -> (String, bool) {
         if let Some((kind, bytes)) = self.store.custom_icon(robe) {
-            let url = data_url(kind, &bytes);
-            return (url.clone(), url, true);
+            return (data_url(kind, &bytes), true);
         }
+        // Icons may use the original textures, so they depend on the backup too.
+        let key = format!("{}:{value}:{base_key}", robe.content_key());
         let mut cache = self.icons.lock().expect("icon lock");
-        let mut get = |white: bool| {
-            // Red icons may use the original red robe, so they depend on the backup too.
-            // Icons may use the original textures, so they depend on the backup too.
-            let key = format!("{}:{white}:{base_key}", robe.content_key());
-            cache
-                .entry(key)
-                .or_insert_with(|| {
-                    data_url(
-                        IconKind::Png,
-                        &icon::render_robe_icon_for(robe, white, base),
-                    )
-                })
-                .clone()
-        };
-        (get(false), get(true), false)
-    }
-
-    /// The original robe's icons, once a backup exists (the UI shows the old pictures before).
-    fn original_icons(&self, base_key: &str, base: &VanillaLook) -> Option<OriginalIcons> {
-        base.red_atlas.as_ref()?;
-        let mut cache = self.icons.lock().expect("icon lock");
-        let mut get = |white: bool| {
-            cache
-                .entry(format!("original:{white}:{base_key}"))
-                .or_insert_with(|| data_url(IconKind::Png, &icon::render_original(base, white)))
-                .clone()
-        };
-        Some(OriginalIcons {
-            red: get(false),
-            white: get(true),
-        })
+        let url = cache
+            .entry(key)
+            .or_insert_with(|| {
+                data_url(
+                    IconKind::Png,
+                    &icon::render_robe_icon_for(robe, value, base),
+                )
+            })
+            .clone();
+        (url, false)
     }
 
     /// All robes for the grid.
-    pub fn list(&self, build_id: Option<&str>) -> RobeList {
+    /// `robe_value` (0–6) picks the colour and tier the icons show.
+    pub fn list(
+        &self,
+        game_dir: Option<&Path>,
+        build_id: Option<&str>,
+        robe_value: u8,
+    ) -> RobeList {
         let warnings = self.ensure_bundled();
         let (ok, broken) = self.store.list();
-        let (base_key, base) = self.vanilla_look(build_id);
+        let (base_key, base) = self.vanilla_look(game_dir, build_id);
         RobeList {
             robes: ok
                 .iter()
                 .map(|r| {
-                    let (icon_red, icon_white, custom_icon) = self.icons_of(r, &base, &base_key);
+                    let (icon, custom_icon) = self.icon_of(r, robe_value.min(6), &base, &base_key);
                     let colors = r.colors();
                     RobeView {
                         id: r.id().to_owned(),
@@ -295,8 +288,7 @@ impl RobeLib {
                         bundled: r.builtin,
                         red: colors.red,
                         white: colors.white,
-                        icon_red,
-                        icon_white,
+                        icon,
                         custom_icon,
                         textures: r.manifest.textures.len(),
                     }
@@ -313,7 +305,6 @@ impl RobeLib {
                     error: b.error,
                 })
                 .collect(),
-            original_icons: self.original_icons(&base_key, &base),
             warnings,
         }
     }
@@ -405,8 +396,17 @@ impl RobeLib {
         build_id: Option<&str>,
         allow_unknown: bool,
     ) -> AppResult<VanillaData> {
+        Ok(self.vanilla_raw(game_dir, build_id, allow_unknown)?)
+    }
+
+    fn vanilla_raw(
+        &self,
+        game_dir: &Path,
+        build_id: Option<&str>,
+        allow_unknown: bool,
+    ) -> Result<VanillaData, robe_manager::Error> {
         let build = build_id.ok_or_else(|| {
-            AppError(
+            robe_manager::Error::Path(
                 "the game build is unknown (Journey is not inside a Steam library), so the original textures cannot be backed up"
                     .into(),
             )
@@ -422,9 +422,72 @@ impl RobeLib {
                 let state = robe_manager::State::read(&self.state_file);
                 VanillaBackup::create(game_dir, &self.vanilla_root, build, policy, state.as_ref())?
             }
-            Err(e) => return Err(e.into()),
+            Err(e) => return Err(e),
         };
-        Ok(backup.load()?)
+        backup.load()
+    }
+
+    /// Put the robe chosen for a colour into the game before launching (`None` = the original
+    /// robe). Returns a short description of what was done.
+    ///
+    /// The original robe needs no backup when Zelauncher never changed this game: then nothing is
+    /// read or written. Otherwise the backup is made (custom robe, first time) or used.
+    pub fn apply_for_launch(
+        &self,
+        game_dir: &Path,
+        build_id: Option<&str>,
+        robe_id: Option<&str>,
+        white: bool,
+        force: bool,
+        allow_unknown: bool,
+    ) -> Result<String, robe_manager::Error> {
+        let state = robe_manager::State::read(&self.state_file);
+        let robe = match robe_id {
+            Some(id) => {
+                self.ensure_bundled();
+                let r = self.store.get(id)?;
+                let c = r.colors();
+                if (white && !c.white) || (!white && !c.red) {
+                    return Err(robe_manager::Error::InvalidRobe(format!(
+                        "{} is not made for the {} robe",
+                        r.manifest.name,
+                        if white { "white" } else { "red" }
+                    )));
+                }
+                Some(r)
+            }
+            None => None,
+        };
+        let has_backup = build_id.is_some_and(|b| self.vanilla_root.join(b).exists());
+        if robe.is_none() && !has_backup {
+            return match &state {
+                None => Ok("Original robe (Zelauncher has not changed the game's textures)".into()),
+                Some(s) => Err(robe_manager::Error::NotVanilla(format!(
+                    "the game was updated (build {}) while a custom robe from build {} was installed; use Steam's \"Verify integrity of game files\", then launch again",
+                    build_id.unwrap_or("?"),
+                    s.build_id
+                ))),
+            };
+        }
+        let build = build_id.ok_or_else(|| {
+            robe_manager::Error::Path(
+                "the game build is unknown (Journey is not inside a Steam library)".into(),
+            )
+        })?;
+        let v = self.vanilla_raw(game_dir, Some(build), allow_unknown)?;
+        let selection = match &robe {
+            Some(r) => robe_manager::Selection::Robe(r),
+            None => robe_manager::Selection::Original,
+        };
+        let report = robe_manager::apply(game_dir, build, &v, selection, &self.state_file, force)?;
+        let name = robe
+            .as_ref()
+            .map_or("Original robe", |r| r.manifest.name.as_str());
+        Ok(if report.written.is_empty() {
+            format!("{name} (already in place)")
+        } else {
+            format!("{name} installed ({} files written)", report.written.len())
+        })
     }
 
     /// Restore the original textures in the game folder.
@@ -604,8 +667,8 @@ mod tests {
     fn import_wizard_round_trip() {
         let env = Env::new();
         let lib = lib(&env, None);
-        let empty = lib.list(Some(BUILD));
-        assert!(empty.robes.is_empty() && empty.original_icons.is_none());
+        let empty = lib.list(None, Some(BUILD), 4);
+        assert!(empty.robes.is_empty());
         let st = lib.vanilla_status(Some(BUILD), true);
         assert!(!st.present && !st.known_build, "{st:?}");
 
@@ -619,7 +682,8 @@ mod tests {
         let white1 = slot("ClothPlayerAtlasWhite1");
         env.write(
             &format!("My_Robe/Textures/Bin/{}", white1.file),
-            &make_dds(42),
+            // 43: not a fill the fake game uses (7 × slot index), so it differs from every original.
+            &make_dds(43),
         );
         env.write("My_Robe/Textures/Bin/Other.dds", &make_dds(1));
         let report = lib.import_inspect(v, ImportSource::Folder(env.p("My_Robe")));
@@ -651,32 +715,29 @@ mod tests {
             "pending import is consumed"
         );
 
-        let list = lib.list(Some(BUILD));
+        let list = lib.list(None, Some(BUILD), 4);
         assert_eq!(list.robes.len(), 1);
         let r = &list.robes[0];
         assert!(r.custom_icon && !r.bundled && r.textures == 1);
         assert!(r.white && !r.red);
         assert_eq!(
-            r.icon_red, r.icon_white,
-            "the user's picture is used for both"
+            r.icon,
+            lib.list(None, Some(BUILD), 0).robes[0].icon,
+            "the user's picture is used for every tier"
         );
         assert!(lib.check_selectable(&id, true).is_ok());
         assert!(lib.check_selectable(&id, false).is_err());
         assert_eq!(r.author.as_deref(), Some("Me"));
-        let orig = list.original_icons.expect("rendered from the new backup");
-        assert_ne!(orig.red, orig.white);
         lib.reset_icon(&id).unwrap();
-        let r = &lib.list(Some(BUILD)).robes[0];
-        assert!(!r.custom_icon);
-        // Only a white atlas: the red icon is the original red robe (same as the Original tile).
-        assert_ne!(r.icon_red, r.icon_white);
-        assert_eq!(
-            r.icon_red,
-            lib.list(Some(BUILD)).original_icons.unwrap().red,
-            "no face of its own either"
-        );
+        let icon = |v: u8| lib.list(None, Some(BUILD), v).robes[0].icon.clone();
+        assert!(!lib.list(None, Some(BUILD), 4).robes[0].custom_icon);
+        // It only replaces the white tier-2 atlas: other tiers show their original atlas, and the
+        // red ones the original red robe (from the backup), so all differ.
+        let all: std::collections::BTreeSet<String> = (0..7).map(icon).collect();
+        assert_eq!(all.len(), 7);
+        assert_eq!(icon(4), icon(4), "cached and deterministic");
         lib.rename(&id, "Renamed", "").unwrap();
-        assert_eq!(lib.list(Some(BUILD)).robes[0].name, "Renamed");
+        assert_eq!(lib.list(None, Some(BUILD), 4).robes[0].name, "Renamed");
         lib.delete(&id).unwrap();
         assert!(!lib.exists(&id));
         assert_eq!(
@@ -684,6 +745,66 @@ mod tests {
             before,
             "nothing in the game folder changed"
         );
+    }
+
+    #[test]
+    fn launch_installs_the_robe_for_the_colour() {
+        let env = Env::new();
+        let lib = lib(&env, None);
+        let before = env.game_hashes();
+        // Original robe on a game Zelauncher never touched: no backup, nothing read or written.
+        let t = lib
+            .apply_for_launch(&env.game(), Some(BUILD), None, false, false, false)
+            .unwrap();
+        assert!(t.contains("has not changed"), "{t}");
+        assert!(!env.p("data/vanilla").exists());
+
+        // A white robe: unknown test build needs consent, then the backup is made and it installs.
+        let v = lib.vanilla(&env.game(), Some(BUILD), true).unwrap();
+        let white1 = slot("ClothPlayerAtlasWhite1");
+        env.write(&format!("w/Textures/Bin/{}", white1.file), &make_dds(42));
+        lib.import_inspect(v, ImportSource::Folder(env.p("w")));
+        let id = lib.import_commit("White Only", "").unwrap();
+        assert!(matches!(
+            lib.apply_for_launch(&env.game(), Some(BUILD), Some(&id), false, false, false),
+            Err(robe_manager::Error::InvalidRobe(_))
+        ));
+        let t = lib
+            .apply_for_launch(&env.game(), Some(BUILD), Some(&id), true, false, false)
+            .unwrap();
+        assert!(t.starts_with("White Only installed"), "{t}");
+        assert_ne!(env.game_hashes(), before);
+        let t = lib
+            .apply_for_launch(&env.game(), Some(BUILD), Some(&id), true, false, false)
+            .unwrap();
+        assert!(t.contains("already in place"), "{t}");
+        // Back to the original robe: exact vanilla files.
+        lib.apply_for_launch(&env.game(), Some(BUILD), None, false, false, false)
+            .unwrap();
+        assert_eq!(env.game_hashes(), before);
+    }
+
+    #[test]
+    fn update_while_a_robe_was_installed_is_explained() {
+        let env = Env::new();
+        let lib = lib(&env, None);
+        std::fs::create_dir_all(env.p("data")).unwrap();
+        let state = robe_manager::State {
+            key: "robe:x".into(),
+            robe_id: Some("x".into()),
+            build_id: "old".into(),
+            files: Default::default(),
+            modified: Default::default(),
+        };
+        std::fs::write(
+            env.p("data/robe_state.json"),
+            serde_json::to_vec(&state).unwrap(),
+        )
+        .unwrap();
+        let e = lib
+            .apply_for_launch(&env.game(), Some(BUILD), None, false, false, false)
+            .unwrap_err();
+        assert!(e.to_string().contains("Verify integrity"), "{e}");
     }
 
     #[test]
@@ -716,7 +837,7 @@ mod tests {
         let env = Env::new();
         let lib = lib(&env, Some(env.p("nowhere")));
         assert!(lib.ensure_bundled().is_empty());
-        assert!(lib.list(None).robes.is_empty());
+        assert!(lib.list(None, None, 0).robes.is_empty());
         assert!(!lib.vanilla_status(None, false).present);
     }
 }
