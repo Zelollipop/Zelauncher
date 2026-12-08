@@ -1,0 +1,60 @@
+# Maintainer: Zelollipop
+#
+# Builds Zelauncher 2.0 from source. By default it builds the git repository this file belongs to
+# (its committed state). To build another checkout or the published repository, set ZELAUNCHER_GIT,
+# e.g. ZELAUNCHER_GIT=git+https://github.com/Zelollipop/Vibez_Zelauncher_v2.git#tag=v2.0.0 makepkg -si
+pkgname=zelauncher
+pkgver=2.0.0
+pkgrel=1
+pkgdesc="Launcher for Journey: start at any level, robe and scarf, with custom robes"
+arch=('x86_64')
+license=('GPL-3.0-only')
+depends=('webkit2gtk-4.1' 'gtk3' 'glib2' 'cairo' 'pango' 'gdk-pixbuf2' 'libsoup3' 'gcc-libs' 'glibc'
+         'hicolor-icon-theme')
+makedepends=('git' 'rust' 'cargo' 'deno')
+optdepends=('steam: to play Journey')
+options=('!lto' '!debug')
+source=("zelauncher::${ZELAUNCHER_GIT:-git+file://$(git -C "$startdir" rev-parse --show-toplevel)}")
+sha256sums=('SKIP')
+
+prepare() {
+  cd zelauncher
+  export CARGO_HOME="$srcdir/cargo-home"
+  cargo fetch --locked --target "$(rustc -vV | sed -n 's/host: //p')"
+  # Frontend dependencies, exactly as locked (Deno refuses npm versions younger than 24 h).
+  (cd ui && deno install --frozen)
+}
+
+build() {
+  cd zelauncher
+  export CARGO_HOME="$srcdir/cargo-home"
+  export CARGO_TARGET_DIR="$srcdir/target"
+  # Keep build paths out of the binary (file names in error messages).
+  export RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=$srcdir=/usr/src/$pkgname"
+  # Builds the UI (vite) and the release binary; no bundle, the package below is the bundle.
+  deno run -A ui/node_modules/@tauri-apps/cli/tauri.js build --no-bundle -- --locked --frozen
+}
+
+check() {
+  cd zelauncher
+  export CARGO_HOME="$srcdir/cargo-home"
+  export CARGO_TARGET_DIR="$srcdir/target"
+  cargo test --locked --frozen --release --workspace
+}
+
+package() {
+  cd zelauncher
+  install -Dm755 "$srcdir/target/release/zelauncher" "$pkgdir/usr/bin/zelauncher"
+  # Tauri looks for resources in /usr/lib/<productName> next to /usr/bin.
+  install -d "$pkgdir/usr/lib/Zelauncher"
+  cp -r --no-preserve=ownership resources/robes "$pkgdir/usr/lib/Zelauncher/robes"
+  find "$pkgdir/usr/lib/Zelauncher" -type d -exec chmod 755 {} + -o -type f -exec chmod 644 {} +
+  install -Dm644 packaging/linux/zelauncher.desktop "$pkgdir/usr/share/applications/zelauncher.desktop"
+  install -Dm644 src-tauri/icons/32x32.png "$pkgdir/usr/share/icons/hicolor/32x32/apps/zelauncher.png"
+  install -Dm644 src-tauri/icons/128x128.png "$pkgdir/usr/share/icons/hicolor/128x128/apps/zelauncher.png"
+  install -Dm644 src-tauri/icons/icon.png "$pkgdir/usr/share/icons/hicolor/512x512/apps/zelauncher.png"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 NOTICE.md "$pkgdir/usr/share/licenses/$pkgname/NOTICE.md"
+  install -Dm644 ui/src/assets/arckoor/LICENSE "$pkgdir/usr/share/licenses/$pkgname/arckoor-LICENSE"
+  install -Dm644 ui/src/assets/zelauncher/LICENSE "$pkgdir/usr/share/licenses/$pkgname/zelauncher-LICENSE"
+}

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Zelauncher 2.0
+GenericName=Journey launcher
+Comment=Start Journey at any level, robe and scarf, with custom robes
+Exec=zelauncher
+Icon=zelauncher
+Terminal=false
+Categories=Game;
+Keywords=Journey;Steam;robe;save;
+StartupWMClass=zelauncher

@@ -58,6 +58,14 @@ pub const COMMANDS: &[&str] = &[
     "save_backup_restore",
 ];
 
+/// `<repo>/resources/robes` when running from `<repo>/target/<profile>/`.
+fn dev_resources() -> Option<std::path::PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    let profile_dir = exe.parent()?;
+    let target = profile_dir.parent()?;
+    (target.file_name()? == "target").then(|| target.parent().map(|r| r.join("resources/robes")))?
+}
+
 /// Start the app.
 pub fn run() {
     let Some(dirs) = dirs::AppDirs::resolve(&dirs::DirEnv::from_process()) else {
@@ -73,16 +81,17 @@ pub fn run() {
         .manage(state)
         .setup(move |app| {
             use tauri::Manager;
-            // Installed apps: the bundle's resource folder. Development builds run from `target/`,
-            // where Tauri's resource copy is not reliable, so they read `resources/robes` directly.
-            let dev = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../resources/robes");
+            // Installed apps: the bundle's resource folder. Development builds run from
+            // `<repo>/target/<profile>/`, where Tauri's resource copy is not reliable, so they read
+            // `<repo>/resources/robes` (worked out from the executable, so no build path is embedded).
+            let dev = dev_resources().unwrap_or_default();
             let resources = app
                 .path()
                 .resource_dir()
                 .ok()
                 .map(|d| d.join("robes"))
                 .filter(|d| d.is_dir())
-                .or_else(|| dev.is_dir().then_some(dev));
+                .or_else(|| (!dev.as_os_str().is_empty() && dev.is_dir()).then_some(dev));
             let lib = robes::RobeLib::new(&data_dir, resources).map_err(|e| e.0);
             app.manage(commands::Robes(lib));
             if commands::CUSTOM_TITLEBAR

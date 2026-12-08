@@ -117,12 +117,72 @@ pub fn launch_plan(
     plan
 }
 
+/// Variables an AppImage runtime (AppRun and its hooks) sets for the app itself.
+const APPIMAGE_ONLY: [&str; 9] = [
+    "APPDIR",
+    "APPIMAGE",
+    "ARGV0",
+    "OWD",
+    "PYTHONHOME",
+    "PYTHONPATH",
+    "PYTHONDONTWRITEBYTECODE",
+    "PERLLIB",
+    "GTK_THEME",
+];
+
+/// The environment changes for programs started from inside an AppImage, so Steam does not load
+/// the AppImage's bundled libraries, GTK modules or Python: `None` = remove the variable.
+/// Entries of path lists that point into the mounted image (`appdir`) are dropped; the image's
+/// own variables are removed. Outside an AppImage (`appdir` = `None`), nothing changes.
+pub fn child_env_changes(
+    vars: impl IntoIterator<Item = (OsString, OsString)>,
+    appdir: Option<&Path>,
+) -> Vec<(OsString, Option<OsString>)> {
+    let Some(appdir) = appdir.filter(|a| a.as_os_str().len() > 1) else {
+        return Vec::new();
+    };
+    let inside = |p: &Path| p.starts_with(appdir);
+    let mut out = Vec::new();
+    for (k, v) in vars {
+        if k.to_str().is_some_and(|k| APPIMAGE_ONLY.contains(&k)) {
+            out.push((k, None));
+            continue;
+        }
+        let parts: Vec<PathBuf> = std::env::split_paths(&v).collect();
+        if !parts.iter().any(|p| inside(p)) {
+            continue;
+        }
+        let kept: Vec<PathBuf> = parts
+            .into_iter()
+            .filter(|p| !inside(p) && !p.as_os_str().is_empty())
+            .collect();
+        if kept.is_empty() {
+            out.push((k, None));
+        } else {
+            out.push((k, std::env::join_paths(kept).ok()));
+        }
+    }
+    out
+}
+
 /// Try each command of the plan until one starts. Returns the one used. The process is detached
-/// (no inherited stdio, not waited for); Steam then starts the game.
+/// (no inherited stdio, not waited for); Steam then starts the game. Inside an AppImage the child
+/// gets a clean environment (see [`child_env_changes`]).
 pub fn launch(plan: &[LaunchCommand]) -> Result<&LaunchCommand, Error> {
+    let appdir = std::env::var_os("APPIMAGE")
+        .and(std::env::var_os("APPDIR"))
+        .map(PathBuf::from);
+    let changes = child_env_changes(std::env::vars_os(), appdir.as_deref());
     let mut errors = Vec::new();
     for c in plan {
-        let spawned = Command::new(&c.program)
+        let mut cmd = Command::new(&c.program);
+        for (k, v) in &changes {
+            match v {
+                Some(v) => cmd.env(k, v),
+                None => cmd.env_remove(k),
+            };
+        }
+        let spawned = cmd
             .args(&c.args)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
@@ -182,4 +242,40 @@ fn journey_in_tasklist() -> bool {
                 .to_ascii_lowercase()
                 .contains("\"journey.exe\"")
         })
+}
+
+#[cfg(all(test, unix))]
+mod appimage_tests {
+    use super::*;
+
+    #[test]
+    fn child_env_drops_the_appimage() {
+        let v = |k: &str, val: &str| (OsString::from(k), OsString::from(val));
+        let vars = vec![
+            v("APPIMAGE", "/home/u/Z.AppImage"),
+            v("PATH", "/tmp/.mount_X/usr/bin/:/usr/local/bin:/usr/bin"),
+            v(
+                "LD_LIBRARY_PATH",
+                "/tmp/.mount_X/usr/lib/:/tmp/.mount_X/usr/lib64",
+            ),
+            v("XDG_DATA_DIRS", "/tmp/.mount_X/usr/share/:/usr/share"),
+            v("HOME", "/home/u"),
+            v("GTK_THEME", "Adwaita:dark"),
+        ];
+        let mut ch = child_env_changes(vars.clone(), Some(Path::new("/tmp/.mount_X")));
+        ch.sort();
+        let s = |x: &str| OsString::from(x);
+        assert_eq!(
+            ch,
+            vec![
+                (s("APPIMAGE"), None),
+                (s("GTK_THEME"), None),
+                (s("LD_LIBRARY_PATH"), None),
+                (s("PATH"), Some(s("/usr/local/bin:/usr/bin"))),
+                (s("XDG_DATA_DIRS"), Some(s("/usr/share"))),
+            ]
+        );
+        assert!(child_env_changes(vars.clone(), None).is_empty());
+        assert!(child_env_changes(vars, Some(Path::new("/"))).is_empty());
+    }
 }

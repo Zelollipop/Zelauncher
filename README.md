@@ -1,10 +1,19 @@
-# Zelauncher_v2
+# Zelauncher 2.0
 
 Lightweight, local, cross-platform (Windows + Linux/Proton) launcher for *Journey* (2012, Steam):
 generates `SAVE.BIN` on the fly (level, robe color/tier, scarf length, wayfarer symbol), swaps custom robe
 textures with verified vanilla backups, and supports multiple Steam accounts.
 
-Status: **M5 complete** — engine crates, Tauri shell, and Arckoor's editor UI ported (level-art toggle, scarf maximums, robe cloth animation). See [`docs/PHASE1.md`](docs/PHASE1.md) for the architecture and roadmap.
+Version **2.0.0**. See [`docs/PHASE1.md`](docs/PHASE1.md) for the architecture and roadmap.
+
+## Install
+- **Windows 10/11:** run `Zelauncher_2.0.0_x64-setup.exe` (per-user install, no administrator rights). It is not
+  code-signed: if SmartScreen warns, choose *More info* → *Run anyway*.
+- **Linux, any distro:** `chmod +x Zelauncher_2.0.0_amd64.AppImage` and run it.
+- **Arch / CachyOS:** `cd packaging/arch && makepkg -si` (see [`docs/PACKAGING.md`](docs/PACKAGING.md)).
+
+Journey must be installed through Steam (on Linux, through Proton). Zelauncher backs up your save before replacing it,
+and the game's original robe textures before installing a custom robe; Settings can restore both.
 
 ## Layout
 ```
@@ -16,7 +25,9 @@ src-tauri/            Tauri v2 shell: commands, config, capabilities, CSP
 ui/                   Vue 3 + Vite frontend (built with Deno)
 tests/oracle/         Deno oracle running Arckoor's own TypeScript editor logic
 tools/                reproducible generators (clean template)
-docs/                 PHASE1.md (discovery & plan), SAVE_FORMAT.md, STEAM.md, ROBES.md, APP.md
+packaging/            Arch PKGBUILD, desktop entry
+.github/workflows/    CI: tests on Linux and Windows, AppImage and Windows installer, draft releases
+docs/                 PHASE1.md (discovery & plan), SAVE_FORMAT.md, STEAM.md, ROBES.md, APP.md, PACKAGING.md, TESTING.md
 ```
 
 ## Development

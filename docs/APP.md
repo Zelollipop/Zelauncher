@@ -59,8 +59,8 @@ Launch (M7, logic in `src-tauri/src/launch.rs` and `saves.rs`): `launch_check`, 
 `launch_start` (the four steps below), `save_backups_list`, `save_backup_restore`.
 
 Bundled robes come from the bundle's resource folder (`<resources>/robes`). Development builds run from `target/`,
-where Tauri's resource copy lands in the wrong folder with current cargo, so they read `resources/robes` from the
-source tree instead. They are unpacked in a background thread at start (see `docs/ROBES.md`).
+where Tauri's resource copy lands in the wrong folder with current cargo, so when the executable is in
+`<repo>/target/<profile>/` they read `<repo>/resources/robes` instead. They are unpacked in a background thread at start (see `docs/ROBES.md`).
 
 ## Accounts
 Detected Steam accounts get the id `steam-<account id>` and the persona name as their label. Their save folders are
