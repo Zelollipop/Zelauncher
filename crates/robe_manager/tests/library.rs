@@ -212,7 +212,9 @@ fn icons_and_metadata() {
     assert_eq!(a, icon::render_robe_icon(&shipped));
     assert_eq!(icon::validate_icon(&a).unwrap(), (IconKind::Png, 256, 256));
     assert_ne!(a, icon::render_robe_icon(&mine));
-    let _ = icon::render_vanilla_icon(&v);
+    // The original look of every tier is available from the backup.
+    let look = icon::vanilla_look(&v);
+    assert!(look.atlases.iter().all(Option::is_some) && look.red_face.is_some());
 
     // Custom icons: never written into the bundled folder.
     assert!(store.custom_icon(&shipped).is_none());

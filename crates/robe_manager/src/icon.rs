@@ -24,17 +24,6 @@ pub const ICON_MIN_EDGE: u32 = 64;
 /// See [`ICON_MIN_EDGE`].
 pub const ICON_MAX_EDGE: u32 = 1024;
 
-/// Atlases tried for the rendered icon, best first (all 1024×256 robe atlases in vanilla).
-pub const ICON_SOURCES: [&str; 7] = [
-    "ClothPlayerAtlasWhite1",
-    "ClothPlayerAtlasWhite2",
-    "ClothPlayerAtlasWhite3",
-    "ClothPlayerAtlasRed0",
-    "ClothPlayerAtlasRed1",
-    "ClothPlayerAtlasRed2",
-    "ClothPlayerAtlasRed3",
-];
-
 /// A decoded RGBA image (top mip only).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Image {
@@ -355,6 +344,18 @@ pub fn render_robe_icon_for(robe: &Robe, robe_value: u8, base: &VanillaLook) -> 
         let bytes = safe_fs::read_capped(&robe.texture_path(s), MAX_INPUT_FILE).ok()?;
         decode_dds(&bytes)
     };
+    let ids: Vec<&str> = robe.manifest.textures.keys().map(String::as_str).collect();
+    render_textures(&read, &ids, robe_value, base)
+}
+
+/// The rendering behind [`render_robe_icon_for`]: `read` gives the robe's decoded texture for a
+/// slot id (if it replaces it), `replaced` lists those slot ids.
+fn render_textures(
+    read: &dyn Fn(&str) -> Option<Image>,
+    replaced: &[&str],
+    robe_value: u8,
+    base: &VanillaLook,
+) -> Vec<u8> {
     let v = usize::from(robe_value.min(6));
     let white = v >= 4;
     let (same, other) = if white {
@@ -381,44 +382,36 @@ pub fn render_robe_icon_for(robe: &Robe, robe_value: u8, base: &VanillaLook) -> 
     let flat = if face.is_some() {
         plain
     } else {
-        robe.manifest
-            .textures
-            .keys()
+        replaced
+            .iter()
             .find_map(|id| read(id))
             .map_or(plain, |img| average(&img))
     };
     render(None, flat, face)
 }
 
-/// Render an icon from one atlas DDS file (1024×256 robe layout expected).
-pub fn render_dds_icon(dds: &[u8]) -> Vec<u8> {
-    match decode_dds(dds) {
-        Some(img) => render(Some(&img), [0; 3], None),
-        None => render(None, [190, 180, 170], None),
-    }
+/// The original look from a loaded vanilla backup (the pixels the game uses).
+pub fn vanilla_look(vanilla: &VanillaData) -> VanillaLook {
+    let dds = VanillaLook::SLOTS.map(|id| {
+        let s = slot(id).expect("known slot");
+        [vanilla.dds_header(s), vanilla.pixels(s)].concat()
+    });
+    VanillaLook::from_dds(std::array::from_fn(|i| Some(dds[i].as_slice())))
 }
 
-/// Render the icon for pixels about to be imported (vanilla headers added), as in
-/// [`render_robe_icon`].
-pub fn render_pixels_icon(vanilla: &VanillaData, pixels: &crate::robe::Pixels) -> Vec<u8> {
-    let dds = |id: &str| -> Option<Vec<u8>> {
+/// The icon of pixels about to be imported (vanilla headers added), exactly as the grid will show
+/// the robe for `robe_value` once it is added.
+pub fn render_pixels_icon(
+    vanilla: &VanillaData,
+    pixels: &crate::robe::Pixels,
+    robe_value: u8,
+) -> Vec<u8> {
+    let read = |id: &str| -> Option<Image> {
         let s = slot(id)?;
-        Some([vanilla.dds_header(s), pixels.get(s.id)?.as_slice()].concat())
+        decode_dds(&[vanilla.dds_header(s), pixels.get(s.id)?.as_slice()].concat())
     };
-    if let Some(d) = ICON_SOURCES.iter().find_map(|id| dds(id)) {
-        return render_dds_icon(&d);
-    }
-    let flat = pixels
-        .keys()
-        .find_map(|id| decode_dds(&dds(id)?))
-        .map_or([190, 180, 170], |img| average(&img));
-    render(None, flat, None)
-}
-
-/// Render the original robe's icon from the vanilla backup (red robe, first tier).
-pub fn render_vanilla_icon(vanilla: &VanillaData) -> Vec<u8> {
-    let s = slot("ClothPlayerAtlasRed0").expect("known slot");
-    render_dds_icon(&[vanilla.dds_header(s), vanilla.pixels(s)].concat())
+    let ids: Vec<&str> = pixels.keys().copied().collect();
+    render_textures(&read, &ids, robe_value, &vanilla_look(vanilla))
 }
 
 /// Average colour of an image (alpha ignored).

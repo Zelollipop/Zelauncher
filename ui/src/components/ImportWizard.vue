@@ -5,6 +5,7 @@
 import { computed, ref } from "vue";
 import { api, errorText, ICON_GUIDELINES, type ImportReport } from "../api";
 import Modal from "./Modal.vue";
+import { store } from "../store";
 
 const emit = defineEmits<{ close: []; added: [id: string] }>();
 
@@ -31,7 +32,7 @@ async function pick(kind: "folder" | "files", allowUnknown = false) {
   lastKind.value = kind;
   busy.value = true;
   try {
-    const r = await api.robeImportPick(kind, allowUnknown);
+    const r = await api.robeImportPick(kind, store.save.robe, allowUnknown);
     if (!r) return;
     report.value = r;
     name.value = r.suggested_name;

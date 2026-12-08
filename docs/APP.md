@@ -136,8 +136,8 @@ layout. Windows keeps its native title bar (already slim, with snapping).
   face the same way.
 - **Overview:** when a custom robe is active, its icon sits as a small mark on the robe block.
 - **Import wizard** (modal, 3 named steps: Choose the files, Check them, Name and icon): choose a mod folder or `.dds` files; the report (✓ used, = unchanged, – ignored,
-  ✗ refused, each with its reason, and a clear refusal when nothing is usable); name, author and icon (rendered
-  preview, or "Use my own picture…"), with the icon guidelines.
+  ✗ refused, each with its reason, and a clear refusal when nothing is usable); name, author and icon (preview
+  rendered exactly as the grid will show it for the selected colour and tier, or "Use my own picture…"), with the icon guidelines.
 - **Settings → Original robe textures:** backup status and folder, "Check the backup" (full verification), "Back up
   now", and "Restore original textures now" (two clicks; "Restore anyway" if another tool changed the files).
 

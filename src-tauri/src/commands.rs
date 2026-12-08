@@ -331,6 +331,7 @@ pub async fn robe_import_pick(
     state: State<'_, AppState>,
     robes: State<'_, Robes>,
     kind: String,
+    robe: u8,
     allow_unknown: bool,
 ) -> AppResult<Option<ImportReport>> {
     let lib = robes.lib()?;
@@ -359,7 +360,7 @@ pub async fn robe_import_pick(
         return Ok(None);
     };
     let vanilla = lib.vanilla(&game_dir, build.as_deref(), allow_unknown)?;
-    Ok(Some(lib.import_inspect(vanilla, source)))
+    Ok(Some(lib.import_inspect(vanilla, source, robe)))
 }
 
 fn pick_picture(app: &AppHandle) -> Option<PathBuf> {

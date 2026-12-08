@@ -516,7 +516,13 @@ impl RobeLib {
     }
 
     /// Step 1 of the wizard: inspect a mod folder or DDS files and keep the result for commit.
-    pub fn import_inspect(&self, vanilla: VanillaData, source: ImportSource) -> ImportReport {
+    /// `robe_value` (0–6) is the colour and tier the icon preview shows.
+    pub fn import_inspect(
+        &self,
+        vanilla: VanillaData,
+        source: ImportSource,
+        robe_value: u8,
+    ) -> ImportReport {
         let (inspection, path, suggested) = match &source {
             ImportSource::Folder(p) => (
                 robe_manager::robe::inspect_mod_folder(&vanilla, p),
@@ -558,7 +564,7 @@ impl RobeLib {
         let icon = (usable > 0).then(|| {
             data_url(
                 IconKind::Png,
-                &icon::render_pixels_icon(&vanilla, &inspection.pixels),
+                &icon::render_pixels_icon(&vanilla, &inspection.pixels, robe_value),
             )
         });
         let suggested_name: String = suggested.trim().chars().take(64).collect();
@@ -686,7 +692,7 @@ mod tests {
             &make_dds(43),
         );
         env.write("My_Robe/Textures/Bin/Other.dds", &make_dds(1));
-        let report = lib.import_inspect(v, ImportSource::Folder(env.p("My_Robe")));
+        let report = lib.import_inspect(v, ImportSource::Folder(env.p("My_Robe")), 4);
         assert_eq!(report.usable, 1);
         assert_eq!(report.suggested_name, "My Robe");
         assert!(
@@ -763,7 +769,7 @@ mod tests {
         let v = lib.vanilla(&env.game(), Some(BUILD), true).unwrap();
         let white1 = slot("ClothPlayerAtlasWhite1");
         env.write(&format!("w/Textures/Bin/{}", white1.file), &make_dds(42));
-        lib.import_inspect(v, ImportSource::Folder(env.p("w")));
+        lib.import_inspect(v, ImportSource::Folder(env.p("w")), 4);
         let id = lib.import_commit("White Only", "").unwrap();
         assert!(matches!(
             lib.apply_for_launch(&env.game(), Some(BUILD), Some(&id), false, false, false),

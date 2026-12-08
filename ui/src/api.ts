@@ -168,8 +168,8 @@ export const api = {
   exportSave: (save: SaveChoice) => invoke<ExportResult | null>("export_save", { save }),
   robesList: (robe: number) => invoke<RobeList>("robes_list", { robe }),
   robeSelect: (color: RobeColor, id: string | null) => invoke<Config>("robe_select", { color, id }),
-  robeImportPick: (kind: "folder" | "files", allowUnknown = false) =>
-    invoke<ImportReport | null>("robe_import_pick", { kind, allowUnknown }),
+  robeImportPick: (kind: "folder" | "files", robe: number, allowUnknown = false) =>
+    invoke<ImportReport | null>("robe_import_pick", { kind, robe, allowUnknown }),
   robeImportIcon: (clear = false) => invoke<string | null>("robe_import_icon", { clear }),
   robeImportCommit: (name: string, author: string) => invoke<string>("robe_import_commit", { name, author }),
   robeImportCancel: () => invoke<void>("robe_import_cancel"),
