@@ -74,7 +74,10 @@ The main view is a port of Arckoor's editor (`ui/src/components/editor/`, adapte
   Scarf Length, Symbol Select) in small type underneath. Level and robe use the original Zelauncher's 100×100
   icons at the glyph's size; levels without one (7 and up) show a square crop of Arckoor's art; one selector at a time
   with a random pair of hand-drawn arrows, and *Back*;
-- the day/night background, chosen at random with the sunny theme most likely around noon (Arckoor's `useTheme`);
+- the day/night background (Arckoor's art), set in *Settings → Appearance*: follow the system's light/dark setting
+  (default, updates live), or always Day or Night. Users can also choose their own picture (PNG, JPEG or WebP,
+  320–8192 px, at most 12 MB). It is checked by its magic bytes, copied to `<data>/background` and served as a data URL.
+  Day/Night still sets the light or dark styling on top of it;
 - a collapsible navbar with the bouncing arrow;
 - *Export* and *Launch* replace *Download*. When more than one account is registered, a small
   "✦ account" marker centred under the buttons opens the list of accounts to play on; with one account it is hidden.

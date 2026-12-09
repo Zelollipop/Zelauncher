@@ -11,7 +11,8 @@ Zelauncher_v2 by **Zelollipop** — GPL-3.0 (see `LICENSE`).
 - Further JourneySaveParserHtml contributors: Peksa, Banj, Lovely Flight, Paleologos, aravshetikolava.
 
 ## Original launcher
-- **Zelauncher** by Zelollipop (MIT) — level/robe artwork and the save used to derive the clean template.
+- **Zelauncher** by Zelollipop (MIT) — the save used to derive the clean template.
+- **Sleepymothhh** — the hand-drawn level and robe tier icons of the original Zelauncher, reused on the editor overview.
 
 ## Robes (bundled, `resources/robes/`)
 Community robe mods shared freely by their authors; shipped with credit and without other licence terms.
@@ -24,7 +25,8 @@ Community robe mods shared freely by their authors; shipped with credit and with
   The vertex shader is loaded with `highp` instead of `mediump` at runtime (see `RobeCloth.vue`).
 - Eyeglass Condensed Bold font — as shipped by JourneySaveParserHtml (obtained from fontsgeek.com, which lists it
   as a free font; no further licence terms are included).
-- `zelauncher/` — level (chapters 1–6) and robe tier icons from the original Zelauncher (MIT), used on the
+- `zelauncher/` — level (chapters 1–6) and robe tier icons from the original Zelauncher (MIT), hand-drawn by
+  **Sleepymothhh**, used on the
   editor overview, and its `red.png` and `white.png`, used for the original robe tile until a vanilla backup exists.
 
 ## Libraries

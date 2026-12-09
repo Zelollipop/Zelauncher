@@ -38,6 +38,19 @@ impl From<SaveMode> for PatchMode {
     }
 }
 
+/// Which background art is shown (and whether the UI uses its light or dark styling).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Theme {
+    /// Follow the system's light/dark setting.
+    #[default]
+    System,
+    /// Always the sunny desert.
+    Day,
+    /// Always the night desert.
+    Night,
+}
+
 /// The save the user is building, as raw values (validated by [`SaveChoice::to_config`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SaveChoice {
@@ -111,11 +124,17 @@ pub struct Config {
     /// Save being built.
     pub save: SaveChoice,
     /// How saves are written.
+    #[serde(deserialize_with = "or_default")]
     pub save_mode: SaveMode,
     /// Custom robe chosen for the red robe; `None` = the original robe.
     pub robe_red: Option<String>,
     /// Custom robe chosen for the white robe; `None` = the original robe.
     pub robe_white: Option<String>,
+    /// Day/night art and UI styling.
+    #[serde(deserialize_with = "or_default")]
+    pub theme: Theme,
+    /// Show the user's own picture (`<data>/background`) instead of the Journey art.
+    pub custom_background: bool,
 }
 
 impl Default for Config {
@@ -130,8 +149,21 @@ impl Default for Config {
             save_mode: SaveMode::default(),
             robe_red: None,
             robe_white: None,
+            theme: Theme::default(),
+            custom_background: false,
         }
     }
+}
+
+/// An unknown value (hand-edited, or from a newer version) falls back to the default instead of
+/// making the whole file unreadable.
+fn or_default<'de, D, T>(d: D) -> Result<T, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: serde::de::DeserializeOwned + Default,
+{
+    let v = serde_json::Value::deserialize(d)?;
+    Ok(T::deserialize(v).unwrap_or_default())
 }
 
 /// Check a user-entered label.
@@ -292,7 +324,8 @@ mod tests {
             r#"{"save":{"level":12,"robe":0,"scarf":7,"symbol":0},"robe_red":"../x","robe_white":"ok-id","game_dir":"rel/dir",
                "accounts":[{"id":"a/b","label":"x"},{"id":"ok","label":"  ","save_dirs":["rel","/abs","/abs"]},
                            {"id":"ok","label":"dup"}],
-               "active_account":"gone","unknown_field":true,"level_art":"original"}"#,
+               "active_account":"gone","unknown_field":true,"level_art":"original",
+               "save_mode":"bogus","theme":"sepia","custom_background":true}"#,
         )
         .unwrap();
         let (c, warn) = Config::load(&p);
@@ -310,6 +343,12 @@ mod tests {
             SaveMode::Full,
             "settings from older versions (level_art) are ignored"
         );
+        assert_eq!(
+            c.theme,
+            Theme::System,
+            "unknown theme falls back, the rest is kept"
+        );
+        assert!(c.custom_background);
     }
 
     #[test]

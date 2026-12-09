@@ -112,6 +112,11 @@ impl AppDirs {
         self.data.join("save_backups")
     }
 
+    /// The user's background picture.
+    pub fn background(&self) -> PathBuf {
+        self.data.join("background")
+    }
+
     /// Whether `p` is inside one of the launcher's own folders.
     pub fn contains(&self, p: &Path) -> bool {
         p.starts_with(&self.config) || p.starts_with(&self.data)

@@ -1,6 +1,7 @@
 # Original Zelauncher icons
 
 Copied unmodified from `Zelauncher/data/` (the original Zelauncher by Zelollipop, MIT, see `LICENSE`).
+The level and robe tier icons were hand-drawn by **Sleepymothhh**.
 They are 100×100, so they are used as small icons on the editor overview, not as level art.
 
 - Levels 1–6: `bb`, `pd`, `sc`, `ug`, `tower`, `snow`

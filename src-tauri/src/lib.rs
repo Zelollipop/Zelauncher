@@ -7,6 +7,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod background;
 pub mod commands;
 pub mod config;
 pub mod dirs;
@@ -31,6 +32,9 @@ pub const COMMANDS: &[&str] = &[
     "account_remove",
     "account_select",
     "set_preferences",
+    "background_get",
+    "background_pick",
+    "background_clear",
     "levels",
     "export_save",
     "robes_list",
@@ -123,6 +127,9 @@ pub fn run() {
             commands::account_remove,
             commands::account_select,
             commands::set_preferences,
+            commands::background_get,
+            commands::background_pick,
+            commands::background_clear,
             commands::levels,
             commands::export_save,
             commands::robes_list,

@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, State};
 use tauri_plugin_dialog::DialogExt;
 
-use crate::config::{Config, SaveChoice, SaveMode};
+use crate::config::{Config, SaveChoice, SaveMode, Theme};
 use crate::dirs::AppDirs;
 use crate::service::{self, AppError, AppResult, DetectionView, DirCheck, LevelInfo};
 
@@ -89,6 +89,9 @@ pub struct ExportResult {
 pub struct Preferences {
     save_mode: Option<SaveMode>,
     save: Option<SaveChoice>,
+    theme: Option<Theme>,
+    /// Turning the user's picture back on only works while it exists.
+    custom_background: Option<bool>,
 }
 
 #[tauri::command]
@@ -222,9 +225,63 @@ pub fn set_preferences(state: State<'_, AppState>, prefs: Preferences) -> AppRes
             if let Some(m) = prefs.save_mode {
                 c.save_mode = m;
             }
+            if let Some(t) = prefs.theme {
+                c.theme = t;
+            }
+            if let Some(b) = prefs.custom_background {
+                if b && !state.dirs.background().is_file() {
+                    return Err(AppError("choose a picture first".into()));
+                }
+                c.custom_background = b;
+            }
             Ok(())
         })
         .map(|(_, c)| c)
+}
+
+/// The user's background picture as a data URL, if one is stored.
+#[tauri::command]
+pub async fn background_get(state: State<'_, AppState>) -> AppResult<Option<String>> {
+    Ok(crate::background::load(&state.dirs.background()))
+}
+
+/// Choose a background picture (copied into the data folder) and show it. `None` = cancelled.
+#[tauri::command]
+pub async fn background_pick(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> AppResult<Option<Config>> {
+    let Some(path) = app
+        .dialog()
+        .file()
+        .set_title("Choose a background picture (PNG, JPEG or WebP)")
+        .add_filter(
+            "Pictures",
+            &["png", "jpg", "jpeg", "webp", "PNG", "JPG", "JPEG", "WEBP"],
+        )
+        .blocking_pick_file()
+        .and_then(|p| p.into_path().ok())
+    else {
+        return Ok(None);
+    };
+    crate::background::import(&path, &state.dirs.background())?;
+    state
+        .update(|c| {
+            c.custom_background = true;
+            Ok(())
+        })
+        .map(|(_, c)| Some(c))
+}
+
+/// Delete the background picture and go back to the Journey art.
+#[tauri::command]
+pub fn background_clear(state: State<'_, AppState>) -> AppResult<Config> {
+    let (_, c) = state.update(|c| {
+        c.custom_background = false;
+        Ok(())
+    })?;
+    crate::background::remove(&state.dirs.background())?;
+    Ok(c)
 }
 
 #[tauri::command]

@@ -556,6 +556,27 @@ fn webp_size(b: &[u8]) -> Option<(u32, u32)> {
     }
 }
 
+/// Format and pixel size of a PNG, JPEG or WebP picture, recognised by its magic bytes (never SVG).
+/// Only the header is read; the error is a sentence for the user.
+pub fn picture_info(bytes: &[u8]) -> Result<(IconKind, u32, u32), String> {
+    let (kind, size) = if bytes.starts_with(b"\x89PNG\r\n\x1a\n")
+        && bytes.get(12..16) == Some(b"IHDR")
+    {
+        let be32 = |at: usize| Some(u32::from_be_bytes(bytes.get(at..at + 4)?.try_into().ok()?));
+        (IconKind::Png, be32(16).zip(be32(20)))
+    } else if bytes.starts_with(&[0xFF, 0xD8, 0xFF]) {
+        (IconKind::Jpeg, jpeg_size(bytes))
+    } else if bytes.len() > 16 && &bytes[0..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
+        (IconKind::Webp, webp_size(bytes))
+    } else {
+        return Err("the picture must be a PNG, JPEG or WebP image".into());
+    };
+    match size {
+        Some((w, h)) if w > 0 && h > 0 => Ok((kind, w, h)),
+        _ => Err("the picture could not be read (damaged or unsupported file)".into()),
+    }
+}
+
 /// Check a custom icon: PNG, JPEG or WebP by magic bytes (never SVG), at most 2 MB, square
 /// (±2 %), 64–1024 px. Returns the format and size.
 pub fn validate_icon(bytes: &[u8]) -> Result<(IconKind, u32, u32), Error> {
@@ -566,21 +587,7 @@ pub fn validate_icon(bytes: &[u8]) -> Result<(IconKind, u32, u32), Error> {
             bytes.len() as f64 / 1_048_576.0
         ));
     }
-    let (kind, size) =
-        if bytes.starts_with(b"\x89PNG\r\n\x1a\n") && bytes.get(12..16) == Some(b"IHDR") {
-            let w = u32::from_be_bytes(bytes[16..20].try_into().expect("4 bytes"));
-            let h = u32::from_be_bytes(bytes[20..24].try_into().expect("4 bytes"));
-            (IconKind::Png, Some((w, h)))
-        } else if bytes.starts_with(&[0xFF, 0xD8, 0xFF]) {
-            (IconKind::Jpeg, jpeg_size(bytes))
-        } else if bytes.len() > 16 && &bytes[0..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
-            (IconKind::Webp, webp_size(bytes))
-        } else {
-            return bad("the picture must be a PNG, JPEG or WebP image".into());
-        };
-    let Some((w, h)) = size else {
-        return bad("the picture could not be read (damaged or unsupported file)".into());
-    };
+    let (kind, w, h) = picture_info(bytes).map_err(Error::InvalidRobe)?;
     if w.max(h) > ICON_MAX_EDGE || w.min(h) < ICON_MIN_EDGE {
         return bad(format!(
             "the picture is {w}×{h} px; use {ICON_MIN_EDGE} to {ICON_MAX_EDGE} px (256×256 recommended)"
@@ -634,6 +641,20 @@ mod tests {
         b.extend(h.to_be_bytes());
         b.extend([8, 6, 0, 0, 0]);
         b
+    }
+
+    #[test]
+    fn picture_info_rejects_truncated_and_unknown() {
+        assert_eq!(
+            picture_info(&png_header(1920, 1080)).unwrap(),
+            (IconKind::Png, 1920, 1080)
+        );
+        assert!(
+            picture_info(&png_header(10, 10)[..20]).is_err(),
+            "truncated header, no panic"
+        );
+        assert!(picture_info(&png_header(0, 10)).is_err());
+        assert!(picture_info(b"<svg xmlns='http://www.w3.org/2000/svg'/>").is_err());
     }
 
     #[test]

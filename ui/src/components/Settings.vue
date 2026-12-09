@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { ref } from "vue";
-import { api, errorText, type Config, type DirCheck, type SaveMode } from "../api";
+import { onMounted, ref } from "vue";
+import { api, errorText, type Config, type DirCheck, type SaveMode, type ThemeMode } from "../api";
+import { theme, reloadBackground } from "../theme";
 import DirField from "./DirField.vue";
 import AccountList from "./AccountList.vue";
 import VanillaPanel from "./VanillaPanel.vue";
@@ -21,10 +22,81 @@ async function run(p: Promise<Config>) {
   }
 }
 const setMode = (m: SaveMode) => run(api.setPreferences({ save_mode: m }));
+
+const themes: { v: ThemeMode; label: string }[] = [
+  { v: "system", label: "Follow system" },
+  { v: "day", label: "Day" },
+  { v: "night", label: "Night" },
+];
+const setTheme = (t: ThemeMode) => run(api.setPreferences({ theme: t }));
+const useArt = () => run(api.setPreferences({ custom_background: false }));
+const useCustom = () => run(api.setPreferences({ custom_background: true }));
+
+// The picture is only loaded at startup when shown; load it here so it can be switched back on.
+onMounted(() => {
+  if (!theme.customUrl) void reloadBackground();
+});
+
+async function pickBackground() {
+  error.value = "";
+  try {
+    const c = await api.backgroundPick();
+    if (!c) return; // cancelled
+    await reloadBackground(); // load the new picture before the config switches to it
+    emit("config", c);
+  } catch (e) {
+    error.value = errorText(e);
+  }
+}
+
+async function clearBackground() {
+  await run(api.backgroundClear());
+  theme.customUrl = null;
+}
 </script>
 
 <template>
   <div class="settings stack ui">
+    <section class="panel stack">
+      <h2>Appearance</h2>
+      <label>Day or night</label>
+      <div class="row">
+        <button
+          v-for="t in themes"
+          :key="t.v"
+          type="button"
+          :class="{ primary: props.config.theme === t.v }"
+          @click="setTheme(t.v)"
+        >
+          {{ t.label }}
+        </button>
+      </div>
+      <label>Background</label>
+      <div class="row">
+        <button
+          type="button"
+          :class="{ primary: !props.config.custom_background || !theme.customUrl }"
+          @click="useArt"
+        >
+          Journey art
+        </button>
+        <button
+          v-if="theme.customUrl"
+          type="button"
+          :class="{ primary: props.config.custom_background && theme.customUrl }"
+          @click="useCustom"
+        >
+          My picture
+        </button>
+        <button type="button" @click="pickBackground">{{ theme.customUrl ? "Change picture…" : "Choose a picture…" }}</button>
+        <button v-if="theme.customUrl" type="button" @click="clearBackground">Remove picture</button>
+      </div>
+      <p class="small muted">
+        PNG, JPEG or WebP, up to 12 MB; 1920×1080 or larger looks best. The picture is copied into the
+        launcher's data folder. Day or night still sets the light or dark styling on top of it.
+      </p>
+    </section>
+
     <section class="panel stack">
       <h2>Journey folder</h2>
       <DirField kind="game" label="Game folder" :initial="props.config.game_dir" @change="game = $event" />

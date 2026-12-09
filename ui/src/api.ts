@@ -3,6 +3,7 @@
 import { invoke } from "@tauri-apps/api/core";
 
 export type SaveMode = "full" | "arckoor";
+export type ThemeMode = "system" | "day" | "night";
 
 export interface SaveChoice {
   level: number; // 1..=11
@@ -29,6 +30,8 @@ export interface Config {
   save_mode: SaveMode;
   robe_red: string | null; // custom robe for the red robe (null = original)
   robe_white: string | null;
+  theme: ThemeMode;
+  custom_background: boolean; // show the user's picture instead of the Journey art
 }
 
 export interface StateView {
@@ -162,8 +165,15 @@ export const api = {
     invoke<Config>("account_update", { id, label, saveDirs }),
   accountRemove: (id: string) => invoke<Config>("account_remove", { id }),
   accountSelect: (id: string) => invoke<Config>("account_select", { id }),
-  setPreferences: (prefs: { save_mode?: SaveMode; save?: SaveChoice }) =>
-    invoke<Config>("set_preferences", { prefs }),
+  setPreferences: (prefs: {
+    save_mode?: SaveMode;
+    save?: SaveChoice;
+    theme?: ThemeMode;
+    custom_background?: boolean;
+  }) => invoke<Config>("set_preferences", { prefs }),
+  backgroundGet: () => invoke<string | null>("background_get"),
+  backgroundPick: () => invoke<Config | null>("background_pick"),
+  backgroundClear: () => invoke<Config>("background_clear"),
   levels: () => invoke<LevelInfo[]>("levels"),
   exportSave: (save: SaveChoice) => invoke<ExportResult | null>("export_save", { save }),
   robesList: (robe: number) => invoke<RobeList>("robes_list", { robe }),

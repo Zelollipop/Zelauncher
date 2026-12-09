@@ -11,7 +11,7 @@ onMounted(async () => (info.value = await api.appInfo()));
     <section class="panel stack">
       <h2>Zelauncher 2.0</h2>
       <p>A launcher for <em>Journey</em>.</p>
-      <p class="small muted">Build {{ info?.version }} (in development) · License: {{ info?.license }}</p>
+      <p class="small muted">Version {{ info?.version }} · License: {{ info?.license }}</p>
     </section>
     <section class="panel stack">
       <h2>Credits</h2>
@@ -30,7 +30,8 @@ onMounted(async () => (info.value = await api.appInfo()));
         (MIT).
       </p>
       <p class="small">
-        Successor of the original <strong>Zelauncher</strong> by Zelollipop, whose level and robe icons it reuses.
+        Level and robe icons hand-drawn by <strong>Sleepymothhh</strong> for the original <strong>Zelauncher</strong> by
+        Zelollipop, which this launcher succeeds.
       </p>
       <p class="small muted">Journey is © thatgamecompany / Annapurna Interactive. Unofficial, not affiliated.</p>
     </section>
