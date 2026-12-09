@@ -41,7 +41,7 @@ jobs:
           deno task check
       - run: cargo fmt --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
-      - run: cargo test --workspace --locked
+      - run: cargo test --workspace --locked --no-fail-fast
       - name: AppImage
         run: deno run -A ui/node_modules/@tauri-apps/cli/tauri.js build --bundles appimage -- --locked
       - uses: actions/upload-artifact@v4
@@ -62,7 +62,7 @@ jobs:
       - name: UI dependencies
         working-directory: ui
         run: deno install --frozen
-      - run: cargo test --workspace --locked
+      - run: cargo test --workspace --locked --no-fail-fast
       - name: Installer (NSIS)
         run: deno run -A ui/node_modules/@tauri-apps/cli/tauri.js build --bundles nsis -- --locked
       - uses: actions/upload-artifact@v4

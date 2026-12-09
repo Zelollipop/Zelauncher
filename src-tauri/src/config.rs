@@ -319,13 +319,16 @@ mod tests {
     fn hand_edited_values_are_repaired() {
         let tmp = tempfile::TempDir::new().unwrap();
         let p = tmp.path().join("config.json");
+        // An absolute path on this OS (`/abs` alone is not absolute on Windows), JSON-escaped.
+        let abs = serde_json::to_string(&tmp.path().join("abs")).unwrap();
         std::fs::write(
             &p,
             r#"{"save":{"level":12,"robe":0,"scarf":7,"symbol":0},"robe_red":"../x","robe_white":"ok-id","game_dir":"rel/dir",
-               "accounts":[{"id":"a/b","label":"x"},{"id":"ok","label":"  ","save_dirs":["rel","/abs","/abs"]},
+               "accounts":[{"id":"a/b","label":"x"},{"id":"ok","label":"  ","save_dirs":["rel",ABS,ABS]},
                            {"id":"ok","label":"dup"}],
                "active_account":"gone","unknown_field":true,"level_art":"original",
-               "save_mode":"bogus","theme":"sepia","custom_background":true}"#,
+               "save_mode":"bogus","theme":"sepia","custom_background":true}"#
+                .replace("ABS", &abs),
         )
         .unwrap();
         let (c, warn) = Config::load(&p);
