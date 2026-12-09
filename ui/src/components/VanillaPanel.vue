@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // Settings: the backup of the game's original robe textures, and putting them back.
 import { onMounted, ref } from "vue";
-import { api, errorText, type VanillaStatus } from "../api";
+import { api, errorText, type AdoptResult, type VanillaStatus } from "../api";
+import AdoptPanel from "./AdoptPanel.vue";
 
 const status = ref<VanillaStatus | null>(null);
 const busy = ref(false);
@@ -28,9 +29,18 @@ async function backup() {
     status.value = await api.vanillaBackup(false);
   } catch (e) {
     message.value = { text: errorText(e), kind: "bad" };
+    // Another robe mod installed: the panel below offers to keep it.
+    status.value = await api.vanillaStatus(false).catch(() => status.value);
   } finally {
     busy.value = false;
   }
+}
+
+function adopted(r: AdoptResult) {
+  const parts = [`${r.name} was added to your robes${r.installed ? " and installed in the game again" : ""}.`];
+  if (r.install_error) parts.push(`It could not be installed: ${r.install_error}`);
+  if (r.warnings.length) parts.push(`Left out: ${r.warnings.join("; ")}`);
+  message.value = { text: parts.join(" "), kind: r.install_error ? "bad" : "ok" };
 }
 
 // Two-step: the first click asks, the second restores.
@@ -71,7 +81,9 @@ async function restore(force = false) {
     </template>
     <div class="row wrap">
       <button v-if="status?.present" type="button" :disabled="busy" @click="refresh(true)">Check the backup</button>
-      <button v-else-if="status?.build_id" type="button" :disabled="busy" @click="backup">Back up now</button>
+      <button v-else-if="status?.build_id && status.adopt === 'none'" type="button" :disabled="busy" @click="backup">
+        Back up now
+      </button>
       <button
         v-if="status?.present"
         type="button"
@@ -94,6 +106,12 @@ async function restore(force = false) {
     </p>
     <p v-if="busy" class="small muted">Working…</p>
     <p v-if="message" class="small" :class="message.kind">{{ message.text }}</p>
+    <AdoptPanel
+      v-if="status && status.adopt !== 'none'"
+      :status="status"
+      @changed="(s) => (status = s)"
+      @done="adopted"
+    />
   </div>
 </template>
 

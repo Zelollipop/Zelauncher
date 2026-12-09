@@ -4,6 +4,8 @@
 import { ref } from "vue";
 import { api, errorText, type StepResult } from "../api";
 import { store } from "../store";
+import AdoptPanel from "./AdoptPanel.vue";
+import Modal from "./Modal.vue";
 
 type Key = "check" | "robe" | "save" | "start";
 const STEPS: { key: Key; label: string }[] = [
@@ -16,6 +18,7 @@ const ACTIONS: Record<string, string> = {
   ignore_account: "Launch anyway",
   force_robe: "Replace them",
   allow_unknown: "Back up this build and continue",
+  adopt_robe: "Keep my robe…",
 };
 
 const emit = defineEmits<{ done: [] }>();
@@ -58,7 +61,18 @@ async function run() {
   }
 }
 
+// The game has a robe mod installed by hand: keeping it is a few steps, in a dialog.
+const adopting = ref(false);
+function adopted() {
+  adopting.value = false;
+  void run();
+}
+
 function consent(action: string) {
+  if (action === "adopt_robe") {
+    adopting.value = true;
+    return;
+  }
   if (action === "ignore_account") opts.ignoreAccount = true;
   if (action === "force_robe") opts.force = true;
   if (action === "allow_unknown") opts.allowUnknown = true;
@@ -104,6 +118,9 @@ const last = () => {
       <button v-else-if="last()?.status === 'failed'" type="button" @click="start">Try again</button>
       <button type="button" class="link" @click="emit('done')">Close</button>
     </div>
+    <Modal v-if="adopting" title="Keep my robe" @close="adopting = false">
+      <AdoptPanel @done="adopted" />
+    </Modal>
   </div>
 </template>
 

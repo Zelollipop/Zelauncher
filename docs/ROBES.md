@@ -30,11 +30,27 @@ Creating a backup:
 1. Reads the game read-only, checks that each loose `.D3D11x64` equals its wad member, and that each DDS parses and has
    the same pixel size as its wad member.
 2. **Known build** (hashes embedded from `known_vanilla/<build>.json`; 5289039 today): all 60 hashes must match.
-   Otherwise the backup is refused and Steam's *Verify integrity of game files* is suggested.
+   Otherwise the backup is refused with `ForeignRobe` (see *Robe mods installed by hand* below).
    **Unknown build:** refused unless the caller passes `TrustPolicy::AllowUnknownBuild` (the UI asks for confirmation first).
 3. Refused if `robe_state.json` shows a Zelauncher robe still installed.
 4. Writes to `.incoming-*`, re-loads and verifies that copy, then renames it into place. An existing backup is never
    overwritten.
+
+### Robe mods installed by hand (`adopt.rs`)
+Robe mods ship their wads and loose `.dds` files, never the loose `.dds.D3D11x64` copies, so a mod installed by hand
+leaves those copies vanilla while the wads change (the game reads the wads). Such a game fails step 1 or 2 with
+`Error::ForeignRobe`, and the originals are no longer on disk. To keep that robe:
+1. `adopt::capture` copies the installed robe files out of the game (read-only on the game) into
+   `<data dir>/adopt/<build>/`, laid out like a mod folder (`Data/Wads/*.gz`, `Data/Textures/Bin/*.dds`), with the size
+   and SHA-256 of each file in `capture.json`. For a known build only the files that differ from the original are
+   copied. A capture is never overwritten; it stays until it is finished or discarded.
+2. The user runs Steam's *Verify integrity of game files*.
+3. Finishing takes the backup as usual (still refused while the files are not the originals), verifies the copy
+   against `capture.json`, reads it with the mod-folder import, adds it as a user robe, deletes the copy and installs
+   the robe. The robe chosen for launching is not changed.
+
+The UI offers this from Settings (*Original robe textures*), from the robe step of Launch (`adopt_robe`) and from
+*Add robe*.
 
 To regenerate known hashes for a new build, run this read-only command:
 `cargo run -p robe_manager --example known_vanilla -- <Journey dir> <build> > crates/robe_manager/known_vanilla/<build>.json`
@@ -82,6 +98,10 @@ character's face in `Ninja` (Pink: a toothy smile; Nebula: a grin and white eyes
   files match the embedded original hashes of the build; otherwise plain robe colours and a drawn face are used.
   The Original tile always shows the old Zelauncher pictures (`red.png`, mirrored `white.png`). Uncompressed 32-bit and DXT1 textures are decoded (top mip only). The output depends only on
   the textures (tested), and the app caches it per content key, robe value and source of the originals.
+- **Banner:** Arckoor's robe pictures (256×512) are the left half of the robe atlas turned on its side (atlas x → banner
+  y, atlas y → banner x; checked against all seven). When a custom robe replaces the atlas of the selected tier, the
+  robe selector shows that atlas the same way (`render_robe_banner_for`, cached like the icons); otherwise the original
+  picture, as the game keeps its own robe for that tier.
 - **Custom:** `RobeStore::set_icon` / `reset_icon`. Accepted: PNG, JPEG or WebP by magic bytes (never SVG), ≤ 2 MB,
   64–1024 px, square within 2 %. User robes keep it next to the manifest; bundled robes keep it in
   `<data dir>/robes/.icons/<id>/` (dot folders are not listed as robes), never in the app's resources.

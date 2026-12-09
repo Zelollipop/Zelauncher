@@ -113,7 +113,7 @@ fn backup_refuses_inconsistent_unknown_or_modded_games() {
         TrustPolicy::AllowUnknownBuild,
         None,
     );
-    assert!(matches!(r, Err(Error::NotVanilla(_))));
+    assert!(matches!(r, Err(Error::ForeignRobe(_))));
     assert!(!env.backups().join(BUILD).exists());
 
     // Missing file.
@@ -149,7 +149,7 @@ fn backup_refuses_inconsistent_unknown_or_modded_games() {
         TrustPolicy::AllowUnknownBuild,
         None,
     );
-    assert!(matches!(r, Err(Error::NotVanilla(_))), "{r:?}");
+    assert!(matches!(r, Err(Error::ForeignRobe(_))), "{r:?}");
 
     // Hostile build ids.
     for bad in ["..", "a/b", "", "x\\y"] {

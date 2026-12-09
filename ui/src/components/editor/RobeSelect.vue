@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Port of arckoor's editor/RobeSelect.vue.
 import { ref, computed } from "vue";
-import { store, setRobe } from "../../store";
+import { store, setRobe, activeRobe } from "../../store";
 import { robeImages } from "../../images";
 import { robeInfo } from "../../api";
 import { wrap } from "../../util";
@@ -16,6 +16,10 @@ const label = computed(() => {
   const r = robeInfo(robe.value);
   return `${r.color === "red" ? "Red" : "White"} Robe · Tier ${r.tier}`;
 });
+
+// The custom robe's own banner for this tier (none when it leaves this tier's robe as it is), once
+// the robe list has been loaded for the current tier.
+const banner = computed(() => (store.robesFor === robe.value ? (activeRobe()?.banner ?? null) : null));
 
 function changeRobe(mode: number) {
   let robeData = robe.value;
@@ -33,8 +37,8 @@ function changeRobe(mode: number) {
   <div class="title">{{ label }}</div>
   <EditorLayout @left-arrow="changeRobe(0)" @right-arrow="changeRobe(1)">
     <template #innerEditorContent>
-      <RobeCloth v-if="curtainsAvailable" :robe-data="robe" @failed="curtainsAvailable = false" />
-      <img v-else class="robe" :src="robeImages[robe]" alt="The currently selected Robe" @dragstart.prevent />
+      <RobeCloth v-if="curtainsAvailable" :robe-data="robe" :src="banner" @failed="curtainsAvailable = false" />
+      <img v-else class="robe" :src="banner ?? robeImages[robe]" alt="The currently selected Robe" @dragstart.prevent />
     </template>
   </EditorLayout>
   <div class="button-container">

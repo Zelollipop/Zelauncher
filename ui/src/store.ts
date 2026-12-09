@@ -8,6 +8,8 @@ export const store = reactive({
   save: { level: 1, robe: 0, scarf: 7, symbol: 0 } as SaveChoice,
   error: "",
   robes: null as RobeList | null,
+  /** Robe value (colour and tier) `robes` was loaded for: its icons and banners show that tier. */
+  robesFor: -1,
 });
 
 export function setConfig(c: Config) {
@@ -83,7 +85,11 @@ export async function loadRobes() {
   const robe = store.save.robe;
   try {
     const list = await api.robesList(robe);
-    if (robe === store.save.robe) store.robes = list; // ignore answers overtaken by a newer tier
+    if (robe === store.save.robe) {
+      // ignore answers overtaken by a newer tier
+      store.robes = list;
+      store.robesFor = robe;
+    }
   } catch (e) {
     store.error = errorText(e);
   }

@@ -5,6 +5,7 @@
 import { computed, ref } from "vue";
 import { api, errorText, ICON_GUIDELINES, type ImportReport } from "../api";
 import Modal from "./Modal.vue";
+import AdoptPanel from "./AdoptPanel.vue";
 import { store } from "../store";
 
 const emit = defineEmits<{ close: []; added: [id: string] }>();
@@ -13,6 +14,8 @@ const step = ref<1 | 2 | 3>(1);
 const busy = ref(false);
 const error = ref("");
 const unknownBuild = ref(false);
+// The game has a robe mod installed by hand, so the original textures cannot be backed up yet.
+const foreignRobe = ref(false);
 const report = ref<ImportReport | null>(null);
 const name = ref("");
 const author = ref("");
@@ -29,6 +32,7 @@ const icon = computed(() => customIcon.value ?? report.value?.icon ?? null);
 async function pick(kind: "folder" | "files", allowUnknown = false) {
   error.value = "";
   unknownBuild.value = false;
+  foreignRobe.value = false;
   lastKind.value = kind;
   busy.value = true;
   try {
@@ -41,6 +45,7 @@ async function pick(kind: "folder" | "files", allowUnknown = false) {
   } catch (e) {
     error.value = errorText(e);
     unknownBuild.value = error.value.includes("not known to this version");
+    foreignRobe.value = error.value.includes("another robe mod");
   } finally {
     busy.value = false;
   }
@@ -107,6 +112,7 @@ const STEPS = ["Choose the files", "Check them", "Name and icon"];
         </p>
         <button type="button" :disabled="busy" @click="pick(lastKind, true)">Back up this build and continue</button>
       </template>
+      <AdoptPanel v-if="foreignRobe" @done="error = ''" />
     </div>
 
     <!-- 2. Report -->

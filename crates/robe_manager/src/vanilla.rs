@@ -26,7 +26,7 @@ use crate::wad;
 /// Backup format version.
 pub const BACKUP_FORMAT: u32 = 1;
 /// Largest game file read (vanilla max ≈ 8.4 MB for a wad, 11 MB loose).
-const MAX_GAME_FILE: u64 = 128 * 1024 * 1024;
+pub(crate) const MAX_GAME_FILE: u64 = 128 * 1024 * 1024;
 
 /// Size and hash of one file.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -251,6 +251,49 @@ pub fn manifest_of(game_dir: &Path, build_id: &str) -> Result<Manifest, Error> {
     analyze(game_dir, build_id).map(|d| d.manifest)
 }
 
+/// Read-only: read the managed files of a game folder and check they are the originals, as a backup
+/// requires: consistent with each other and, for a known build, equal to its known hashes.
+/// [`Error::ForeignRobe`] when they are not (almost always another robe mod installed by hand).
+pub fn check_game(
+    game_dir: &Path,
+    build_id: &str,
+    policy: TrustPolicy,
+) -> Result<VanillaData, Error> {
+    let data = analyze(game_dir, build_id).map_err(|e| match e {
+        Error::NotVanilla(m) => Error::ForeignRobe(m),
+        e => e,
+    })?;
+    match known_vanilla(build_id) {
+        Some(known) => {
+            let bad = differing(&data.manifest.files, &known);
+            if !bad.is_empty() || known.len() != data.manifest.files.len() {
+                return Err(Error::ForeignRobe(format!(
+                    "{} file(s) differ from the original game, e.g. {}",
+                    bad.len(),
+                    bad.first().map_or("?", |s| s.as_str())
+                )));
+            }
+        }
+        None if policy == TrustPolicy::KnownBuildsOnly => {
+            return Err(Error::UnknownBuild(build_id.to_owned()));
+        }
+        None => {}
+    }
+    Ok(data)
+}
+
+/// Paths in `files` whose record is not the one in `known`.
+pub(crate) fn differing<'a>(
+    files: &'a BTreeMap<String, FileRecord>,
+    known: &BTreeMap<String, FileRecord>,
+) -> Vec<&'a String> {
+    files
+        .iter()
+        .filter(|(k, v)| known.get(*k) != Some(*v))
+        .map(|(k, _)| k)
+        .collect()
+}
+
 /// Files our last apply modified that are still in place (so the game is not vanilla).
 fn ours_in_place(data: &VanillaData, state: Option<&crate::apply::State>) -> Vec<String> {
     let Some(state) = state else {
@@ -293,36 +336,13 @@ impl VanillaBackup {
         if final_dir.exists() {
             return Err(Error::BackupExists(final_dir));
         }
-        let data = analyze(game_dir, build_id)?;
-
+        let data = check_game(game_dir, build_id, policy)?;
         let ours = ours_in_place(&data, state);
         if !ours.is_empty() {
             return Err(Error::NotVanilla(format!(
                 "a robe applied by Zelauncher is still installed ({} files); restore the original robe first",
                 ours.len()
             )));
-        }
-        match known_vanilla(build_id) {
-            Some(known) => {
-                let bad: Vec<&String> = data
-                    .manifest
-                    .files
-                    .iter()
-                    .filter(|(k, v)| known.get(*k) != Some(*v))
-                    .map(|(k, _)| k)
-                    .collect();
-                if !bad.is_empty() || known.len() != data.manifest.files.len() {
-                    return Err(Error::NotVanilla(format!(
-                        "{} file(s) differ from the original game (e.g. {}); use Steam's \"Verify integrity of game files\" first",
-                        bad.len(),
-                        bad.first().map_or("?", |s| s.as_str())
-                    )));
-                }
-            }
-            None if policy == TrustPolicy::KnownBuildsOnly => {
-                return Err(Error::UnknownBuild(build_id.to_owned()));
-            }
-            None => {}
         }
 
         fs::create_dir_all(backup_root).map_err(|e| Error::io(backup_root, e))?;

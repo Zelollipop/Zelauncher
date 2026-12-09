@@ -12,6 +12,7 @@
 use std::fmt;
 use std::path::{Path, PathBuf};
 
+pub mod adopt;
 pub mod apply;
 pub mod bundled;
 pub mod dds;
@@ -39,10 +40,15 @@ pub enum Error {
     Path(String),
     /// Game files are not the original ones (or inconsistent).
     NotVanilla(String),
+    /// No backup yet and the game's robe files are not the originals: another robe mod is
+    /// installed (see [`adopt`] to keep it).
+    ForeignRobe(String),
     /// No known-vanilla hashes for this build and the policy forbids trusting it.
     UnknownBuild(String),
     /// A backup for this build already exists.
     BackupExists(PathBuf),
+    /// Robe files saved from the game ([`adopt`]) are already waiting for this build.
+    CaptureExists(PathBuf),
     /// The backup cannot reproduce the original files.
     BackupCorrupt(String),
     /// Backup and installed game are different builds.
@@ -84,6 +90,10 @@ impl fmt::Display for Error {
             Error::NotVanilla(e) => {
                 write!(f, "the game's robe files are not the original ones: {e}")
             }
+            Error::ForeignRobe(e) => write!(
+                f,
+                "the game's robe files are not the original ones ({e}): another robe mod seems to be installed"
+            ),
             Error::UnknownBuild(b) => write!(
                 f,
                 "game build {b} is not known to this version of Zelauncher; confirm the game files are unmodified \
@@ -92,6 +102,11 @@ impl fmt::Display for Error {
             Error::BackupExists(p) => {
                 write!(f, "a vanilla backup already exists at {}", p.display())
             }
+            Error::CaptureExists(p) => write!(
+                f,
+                "a robe saved from the game is already waiting at {}; finish or discard it first",
+                p.display()
+            ),
             Error::BackupCorrupt(e) => write!(f, "the vanilla backup is damaged: {e}"),
             Error::BuildMismatch { backup, game } => write!(
                 f,

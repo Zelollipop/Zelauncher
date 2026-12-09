@@ -222,27 +222,34 @@ fn figure(
     Some([c[0] * shade, c[1] * shade, c[2] * shade, 1.0])
 }
 
+fn lin(c: u8) -> f32 {
+    f32::from(c) / 255.0
+}
+
+/// Robe colour at `along` ∈ [0, 1] (top → hem) and `across` ∈ [0, 1] of a robe atlas (1024×256
+/// layout), or `flat` without one. Left half of the atlas: plain cloth for the upper 72 %, the hem
+/// pattern below.
+fn cloth_at(atlas: Option<&Image>, flat: [u8; 3], along: f32, across: f32) -> [f32; 3] {
+    let Some(a) = atlas else {
+        return [lin(flat[0]), lin(flat[1]), lin(flat[2])];
+    };
+    let x = if along < 0.72 {
+        0.04 + (0.347 - 0.04) * along / 0.72
+    } else {
+        0.347 + (0.496 - 0.347) * (along - 0.72) / 0.28
+    };
+    let p = a.px(
+        (x * a.width as f32) as u32,
+        (across * (a.height - 1) as f32) as u32,
+    );
+    [lin(p[0]), lin(p[1]), lin(p[2])]
+}
+
 /// Render the icon from a robe atlas (1024×256 layout), or a flat colour when `atlas` is `None`.
 /// `face` is a `Ninja` texture whose red face replaces the drawn one.
 pub fn render(atlas: Option<&Image>, flat: [u8; 3], face: Option<&Image>) -> Vec<u8> {
     let n = ICON_SIZE as usize;
-    let lin = |c: u8| f32::from(c) / 255.0;
-    let cloth = |along: f32, across: f32| -> [f32; 3] {
-        let Some(a) = atlas else {
-            return [lin(flat[0]), lin(flat[1]), lin(flat[2])];
-        };
-        // Left half of the atlas: plain cloth for the upper 72 %, the hem pattern below.
-        let x = if along < 0.72 {
-            0.04 + (0.347 - 0.04) * along / 0.72
-        } else {
-            0.347 + (0.496 - 0.347) * (along - 0.72) / 0.28
-        };
-        let p = a.px(
-            (x * a.width as f32) as u32,
-            (across * (a.height - 1) as f32) as u32,
-        );
-        [lin(p[0]), lin(p[1]), lin(p[2])]
-    };
+    let cloth = |along: f32, across: f32| cloth_at(atlas, flat, along, across);
     const SS: usize = 4; // 4×4 supersampling for smooth edges.
     let margin = 0.1 * n as f32;
     let fig_h = n as f32 - 2.0 * margin;
@@ -412,6 +419,40 @@ pub fn render_pixels_icon(
     };
     let ids: Vec<&str> = pixels.keys().copied().collect();
     render_textures(&read, &ids, robe_value, &vanilla_look(vanilla))
+}
+
+/// Size of a robe banner: Arckoor's robe pictures are the left half of the robe atlas turned on
+/// its side (atlas x → banner y, atlas y → banner x), so the cloth hangs with the hem at the bottom.
+pub const BANNER_SIZE: (u32, u32) = (256, 512);
+
+/// The banner of a robe atlas (see [`BANNER_SIZE`]), as PNG.
+pub fn render_banner(atlas: &Image) -> Vec<u8> {
+    encode_png(BANNER_SIZE.0, BANNER_SIZE.1, &banner_rgba(atlas))
+}
+
+fn banner_rgba(atlas: &Image) -> Vec<u8> {
+    let (w, h) = BANNER_SIZE;
+    let mut rgba = Vec::with_capacity((w * h * 4) as usize);
+    for y in 0..h {
+        for x in 0..w {
+            // Nearest texel, so a 1024×256 atlas maps 1:1.
+            let ax = (u64::from(y) * u64::from(atlas.width) / u64::from(2 * h)) as u32;
+            let ay = (u64::from(x) * u64::from(atlas.height) / u64::from(w)) as u32;
+            rgba.extend_from_slice(&atlas.px(ax, ay));
+        }
+    }
+    rgba
+}
+
+/// The banner a robe shows for a robe value (0–6), if it replaces that tier's atlas (otherwise the
+/// game keeps its own robe for that tier, and so does the banner).
+pub fn render_robe_banner_for(robe: &Robe, robe_value: u8) -> Option<Vec<u8>> {
+    let id = ROBE_ATLASES[usize::from(robe_value.min(6))];
+    if !robe.manifest.textures.contains_key(id) {
+        return None;
+    }
+    let bytes = safe_fs::read_capped(&robe.texture_path(slot(id)?), MAX_INPUT_FILE).ok()?;
+    Some(render_banner(&decode_dds(&bytes)?))
 }
 
 /// Average colour of an image (alpha ignored).
@@ -633,6 +674,34 @@ mod tests {
         assert_ne!(png, render(None, [40, 40, 200], None));
         // Round-trip through a decoder-free check: IHDR says RGBA 8-bit.
         assert_eq!(&png[24..26], &[8, 6]);
+    }
+
+    #[test]
+    fn banner_is_the_atlas_left_half_on_its_side() {
+        let (w, h) = (1024u32, 256u32);
+        let mut rgba = vec![0u8; (w * h * 4) as usize];
+        for y in 0..h {
+            for x in 0..w {
+                let i = ((y * w + x) * 4) as usize;
+                rgba[i..i + 4].copy_from_slice(&[(x / 4) as u8, y as u8, 7, 255]);
+            }
+        }
+        let atlas = Image {
+            width: w,
+            height: h,
+            rgba,
+        };
+        let (bw, bh) = BANNER_SIZE;
+        let b = banner_rgba(&atlas);
+        assert_eq!(b.len(), (bw * bh * 4) as usize);
+        // Banner (x, y) is atlas (y, x): the hem (atlas right of the left half) ends up at the bottom.
+        for (x, y) in [(0u32, 0u32), (255, 0), (0, 511), (100, 300), (255, 511)] {
+            let i = ((y * bw + x) * 4) as usize;
+            assert_eq!(b[i..i + 4], [(y / 4) as u8, x as u8, 7, 255], "({x}, {y})");
+        }
+        let png = render_banner(&atlas);
+        assert_eq!(picture_info(&png).unwrap().1, bw);
+        assert_eq!(picture_info(&png).unwrap().2, bh);
     }
 
     fn png_header(w: u32, h: u32) -> Vec<u8> {

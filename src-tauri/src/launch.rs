@@ -21,7 +21,7 @@ pub struct StepResult {
     pub status: &'static str,
     /// What happened, for the user.
     pub detail: String,
-    /// For `blocked`: `ignore_account`, `force_robe` or `allow_unknown`.
+    /// For `blocked`: `ignore_account`, `force_robe`, `allow_unknown` or `adopt_robe`.
     pub action: Option<&'static str>,
 }
 
@@ -130,6 +130,12 @@ pub fn robe_error(e: &robe_manager::Error) -> StepResult {
             "force_robe",
         ),
         robe_manager::Error::UnknownBuild(_) => StepResult::blocked(e.to_string(), "allow_unknown"),
+        robe_manager::Error::ForeignRobe(_) => StepResult::blocked(
+            format!(
+                "{e}. Zelauncher needs the original files once, to be able to put them back. It can keep your robe and install it again afterwards"
+            ),
+            "adopt_robe",
+        ),
         _ => StepResult::failed(e.to_string()),
     }
 }
@@ -237,6 +243,8 @@ mod tests {
         assert_eq!(changed.action, Some("force_robe"));
         let unknown = robe_error(&robe_manager::Error::UnknownBuild("1".into()));
         assert_eq!(unknown.action, Some("allow_unknown"));
+        let foreign = robe_error(&robe_manager::Error::ForeignRobe("x".into()));
+        assert_eq!(foreign.action, Some("adopt_robe"));
         assert_eq!(
             robe_error(&robe_manager::Error::Path("x".into())).status,
             "failed"

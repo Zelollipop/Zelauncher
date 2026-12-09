@@ -2,6 +2,7 @@
 // Port of arckoor's curtains/RobeClothAnim.vue + CurtainWrapper.vue (vue-curtains → curtainsjs directly):
 // the robe image rendered as a WebGL plane waving in simplex noise. Emits `failed` when WebGL is not
 // available (or only through a slow software fallback), so the caller shows the static image instead.
+// `src` (a custom robe's banner) is shown instead of the original robe picture when given.
 import { onMounted, onBeforeUnmount, ref, watch } from "vue";
 import { Curtains, Plane } from "curtainsjs";
 import arckoorVertexShader from "../../assets/arckoor/shaders/vertex.glsl?raw";
@@ -14,7 +15,7 @@ import { randomFloat } from "../../util";
 // noise (seeded with values up to 40000) overflows to NaN and nothing is drawn. Request highp.
 const vertexShader = arckoorVertexShader.replace("precision mediump float;", "precision highp float;");
 
-const props = defineProps<{ robeData: number }>();
+const props = defineProps<{ robeData: number; src?: string | null }>();
 const emit = defineEmits<{ failed: [] }>();
 
 const canvasEl = ref<HTMLElement>();
@@ -25,7 +26,9 @@ let curtains: any = null;
 let activeTexture: any = null;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 let plane: any = null;
-let current = props.robeData;
+// What the plane shows: an original robe value, or a custom banner's URL.
+const wanted = () => props.src || props.robeData;
+let current: number | string = props.robeData;
 let failed = false;
 let readyTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -64,9 +67,21 @@ onMounted(() => {
         plane.visible = true;
       })
       .onRender(() => {
-        if (props.robeData !== current && activeTexture) {
-          current = props.robeData;
-          activeTexture.setSource(plane.images[current]);
+        const next = wanted();
+        if (next !== current && activeTexture) {
+          current = next;
+          if (typeof next === "number") {
+            activeTexture.setSource(plane.images[next]);
+          } else {
+            // Load it as a texture of its own first (shared through curtains' cache), so setSource
+            // copies it instead of uploading into the GPU texture of an original robe picture.
+            const img = new Image();
+            img.src = next;
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            plane.loadImage(img, { sampler: "uCustomRobe" }, (t: any) => {
+              if (current === next) activeTexture?.setSource(t.source);
+            });
+          }
         }
         plane.uniforms.time.value++;
       })
@@ -79,7 +94,7 @@ onMounted(() => {
 });
 
 watch(
-  () => props.robeData,
+  wanted,
   () => curtains?.needRender?.(),
 );
 

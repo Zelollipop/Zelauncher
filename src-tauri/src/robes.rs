@@ -5,7 +5,9 @@
 //! - `vanilla/<build>/`: the verified backup of the original textures (`robe_manager::vanilla`);
 //! - `robes/`: robes the user imported; `robes/.icons/<id>/` holds custom icons for bundled robes;
 //! - `bundled_robes/`: bundled robes unpacked from the app's resources (`<resources>/robes`, read-only);
-//! - `robe_state.json`: what Zelauncher last wrote to the game (`robe_manager::apply`).
+//! - `robe_state.json`: what Zelauncher last wrote to the game (`robe_manager::apply`);
+//! - `adopt/<build>/`: a robe mod that was installed by hand, saved from the game until the original
+//!   files are back (`robe_manager::adopt`).
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -48,6 +50,9 @@ pub struct RobeView {
     pub icon: String,
     /// The icon is the user's own picture.
     pub custom_icon: bool,
+    /// The robe's banner for that colour and tier (PNG data URL), when it replaces that tier's
+    /// robe; otherwise the UI shows the original banner.
+    pub banner: Option<String>,
     /// Number of replaced textures.
     pub textures: usize,
 }
@@ -87,6 +92,28 @@ pub struct VanillaStatus {
     pub known_build: bool,
     /// Readable summary.
     pub message: String,
+    /// Keeping a robe mod installed by hand: `none`; `possible` (no backup yet and the game's robe
+    /// files are not the originals); `saved` (its files are saved, waiting for the originals).
+    pub adopt: &'static str,
+}
+
+/// A hand-installed robe turned into a custom robe.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct AdoptResult {
+    /// The new robe's id.
+    pub id: String,
+    /// Its name.
+    pub name: String,
+    /// Made for the red robe.
+    pub red: bool,
+    /// Made for the white robe.
+    pub white: bool,
+    /// Files that were not used, with the reason.
+    pub warnings: Vec<String>,
+    /// What installing it in the game did.
+    pub installed: Option<String>,
+    /// Why installing it in the game failed (the robe is added all the same).
+    pub install_error: Option<String>,
 }
 
 /// One line of the import report.
@@ -142,6 +169,7 @@ pub enum ImportSource {
 pub struct RobeLib {
     store: RobeStore,
     vanilla_root: PathBuf,
+    adopt_root: PathBuf,
     resources: Option<PathBuf>,
     cache: PathBuf,
     state_file: PathBuf,
@@ -164,6 +192,7 @@ impl RobeLib {
         Ok(RobeLib {
             store,
             vanilla_root,
+            adopt_root: data_dir.join("adopt"),
             resources,
             cache,
             state_file: data_dir.join("robe_state.json"),
@@ -264,6 +293,18 @@ impl RobeLib {
         (url, false)
     }
 
+    /// The banner for a robe value (0–6), if the robe replaces that tier's robe. Cached.
+    fn banner_of(&self, robe: &Robe, value: u8) -> Option<String> {
+        let key = format!("banner:{}:{value}", robe.content_key());
+        let mut cache = self.icons.lock().expect("icon lock");
+        let url = cache.entry(key).or_insert_with(|| {
+            icon::render_robe_banner_for(robe, value)
+                .map(|png| data_url(IconKind::Png, &png))
+                .unwrap_or_default()
+        });
+        (!url.is_empty()).then(|| url.clone())
+    }
+
     /// All robes for the grid.
     /// `robe_value` (0–6) picks the colour and tier the icons show.
     pub fn list(
@@ -290,6 +331,7 @@ impl RobeLib {
                         white: colors.white,
                         icon,
                         custom_icon,
+                        banner: self.banner_of(r, robe_value.min(6)),
                         textures: r.manifest.textures.len(),
                     }
                 })
@@ -330,8 +372,36 @@ impl RobeLib {
         Ok(())
     }
 
-    /// Backup status for a game build; `verify` re-checks every file (slower).
-    pub fn vanilla_status(&self, build_id: Option<&str>, verify: bool) -> VanillaStatus {
+    /// Backup status for a game build; `verify` re-checks every file (slower). With `game_dir`
+    /// and no backup yet, the game's robe files are read to tell whether another robe mod is
+    /// installed.
+    pub fn vanilla_status(
+        &self,
+        game_dir: Option<&Path>,
+        build_id: Option<&str>,
+        verify: bool,
+    ) -> VanillaStatus {
+        let mut st = self.vanilla_status_only(build_id, verify);
+        if let Some(build) = build_id {
+            st.adopt = if robe_manager::adopt::pending(&self.adopt_root, build).is_some() {
+                "saved"
+            } else if !st.present
+                && game_dir.is_some_and(|g| {
+                    matches!(
+                        robe_manager::vanilla::check_game(g, build, TrustPolicy::AllowUnknownBuild),
+                        Err(robe_manager::Error::ForeignRobe(_))
+                    )
+                })
+            {
+                "possible"
+            } else {
+                "none"
+            };
+        }
+        st
+    }
+
+    fn vanilla_status_only(&self, build_id: Option<&str>, verify: bool) -> VanillaStatus {
         let Some(build) = build_id else {
             return VanillaStatus {
                 build_id: None,
@@ -341,6 +411,7 @@ impl RobeLib {
                 known_build: false,
                 message: "The game build is unknown (Journey is not inside a Steam library)."
                     .into(),
+                adopt: "none",
             };
         };
         let known_build = robe_manager::vanilla::known_vanilla(build).is_some();
@@ -352,6 +423,7 @@ impl RobeLib {
             dir: Some(dir.clone()),
             known_build,
             message: String::new(),
+            adopt: "none",
         };
         match VanillaBackup::open(&self.vanilla_root, build) {
             Err(_) if !dir.exists() => VanillaStatus {
@@ -488,6 +560,94 @@ impl RobeLib {
         } else {
             format!("{name} installed ({} files written)", report.written.len())
         })
+    }
+
+    /// Keeping a hand-installed robe, step 1: save its files from the game (read-only on the game).
+    /// Returns how many files were saved.
+    pub fn adopt_capture(&self, game_dir: &Path, build_id: Option<&str>) -> AppResult<usize> {
+        let build = build_id.ok_or_else(|| AppError("the game build is unknown".into()))?;
+        if VanillaBackup::open(&self.vanilla_root, build).is_ok() {
+            return Err(AppError(
+                "the original textures are already backed up: add the robe with \"Add robe\" instead"
+                    .into(),
+            ));
+        }
+        let cap = robe_manager::adopt::capture(game_dir, &self.adopt_root, build)?;
+        Ok(cap.manifest.files.len())
+    }
+
+    /// Step 2, once Steam has put the original files back: back them up, add the saved files as a
+    /// robe and install it again. Unknown builds need `allow_unknown`.
+    pub fn adopt_finish(
+        &self,
+        game_dir: &Path,
+        build_id: Option<&str>,
+        name: &str,
+        allow_unknown: bool,
+    ) -> AppResult<AdoptResult> {
+        let build = build_id.ok_or_else(|| AppError("the game build is unknown".into()))?;
+        let cap = robe_manager::adopt::pending(&self.adopt_root, build)
+            .ok_or_else(|| AppError("no saved robe is waiting".into()))??;
+        let vanilla = match self.vanilla_raw(game_dir, Some(build), allow_unknown) {
+            Err(robe_manager::Error::ForeignRobe(e)) => {
+                return Err(AppError(format!(
+                    "the game's robe files are still not the original ones ({e}). In Steam: Journey → Properties → Installed Files → Verify integrity of game files, then try again"
+                )));
+            }
+            r => r?,
+        };
+        let inspection = cap.inspect(&vanilla)?;
+        let warnings = inspection
+            .warnings()
+            .into_iter()
+            .chain(inspection.errors())
+            .collect();
+        let pixels = inspection.usable(&cap.dir)?;
+        let draft = RobeDraft {
+            name: name.to_owned(),
+            ..Default::default()
+        };
+        let robe = self.store.add_from_pixels(&vanilla, &draft, &pixels)?;
+        // The robe now holds the saved textures.
+        cap.discard()?;
+        let installed = robe_manager::apply(
+            game_dir,
+            build,
+            &vanilla,
+            robe_manager::Selection::Robe(&robe),
+            &self.state_file,
+            false,
+        )
+        .map(|r| {
+            format!(
+                "{} installed ({} files written)",
+                robe.manifest.name,
+                r.written.len()
+            )
+        });
+        let colors = robe.colors();
+        Ok(AdoptResult {
+            id: robe.id().to_owned(),
+            name: robe.manifest.name.clone(),
+            red: colors.red,
+            white: colors.white,
+            warnings,
+            install_error: installed.as_ref().err().map(ToString::to_string),
+            installed: installed.ok(),
+        })
+    }
+
+    /// Delete the saved robe files.
+    pub fn adopt_discard(&self, build_id: Option<&str>) -> AppResult<()> {
+        let build = build_id.ok_or_else(|| AppError("the game build is unknown".into()))?;
+        if let Some(cap) = robe_manager::adopt::pending(&self.adopt_root, build) {
+            match cap {
+                Ok(c) => c.discard()?,
+                Err(_) => std::fs::remove_dir_all(self.adopt_root.join(build))
+                    .map_err(|e| AppError(e.to_string()))?,
+            }
+        }
+        Ok(())
     }
 
     /// Restore the original textures in the game folder.
@@ -663,10 +823,65 @@ pub fn read_picture(path: &Path) -> AppResult<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use robe_manager::testkit::{BUILD, Env, make_dds, slot};
+    use robe_manager::testkit::{BUILD, Env, make_dds, phyre_header, slot, vanilla_wad};
 
     fn lib(env: &Env, resources: Option<PathBuf>) -> RobeLib {
         RobeLib::new(&env.p("data"), resources).unwrap()
+    }
+
+    #[test]
+    fn a_hand_installed_robe_is_kept() {
+        let env = Env::new();
+        let lib = lib(&env, None);
+        let atlas = slot("ClothPlayerAtlasRed0");
+        let pristine = env.game_hashes();
+        let modded = [phyre_header(atlas), make_dds(43)[128..].to_vec()].concat();
+        let wad_rel = format!("game/{}", atlas.wad.rel_path());
+        let vanilla_wad_bytes = std::fs::read(env.p(&wad_rel)).unwrap();
+        env.write(
+            &wad_rel,
+            &vanilla_wad(atlas.wad, |s| (s == atlas).then(|| modded.clone())),
+        );
+        let status = || {
+            lib.vanilla_status(Some(&env.game()), Some(BUILD), false)
+                .adopt
+        };
+        assert_eq!(status(), "possible");
+        assert!(matches!(
+            lib.vanilla(&env.game(), Some(BUILD), true),
+            Err(AppError(e)) if e.contains("another robe mod")
+        ));
+
+        let installed_mod = env.game_hashes();
+        assert_eq!(lib.adopt_capture(&env.game(), Some(BUILD)).unwrap(), 32);
+        assert_eq!(env.game_hashes(), installed_mod, "read-only on the game");
+        assert_eq!(status(), "saved");
+        assert!(lib.adopt_capture(&env.game(), Some(BUILD)).is_err());
+        // Not verified yet: explained, and nothing is lost.
+        let e = lib
+            .adopt_finish(&env.game(), Some(BUILD), "My robe", true)
+            .unwrap_err();
+        assert!(e.0.contains("Verify integrity"), "{e}");
+        assert_eq!(status(), "saved");
+
+        // Steam puts the original wad back.
+        env.write(&wad_rel, &vanilla_wad_bytes);
+        assert_eq!(env.game_hashes(), pristine);
+        let r = lib
+            .adopt_finish(&env.game(), Some(BUILD), "My robe", true)
+            .unwrap();
+        assert!(r.red && !r.white, "{r:?}");
+        assert!(r.installed.is_some() && r.install_error.is_none(), "{r:?}");
+        // The robe is back where the game reads it (Zelauncher also updates the loose copies).
+        let gz = std::fs::read(env.p(&wad_rel)).unwrap();
+        let w = robe_manager::wad::Wad::from_gz(&gz).unwrap();
+        assert_eq!(w.data(&atlas.member()).unwrap(), modded.as_slice());
+        assert_eq!(status(), "none");
+        assert!(lib.exists(&r.id));
+        // "Original" still means the real original files.
+        lib.restore_original(&env.game(), Some(BUILD), false)
+            .unwrap();
+        assert_eq!(env.game_hashes(), pristine);
     }
 
     #[test]
@@ -675,7 +890,7 @@ mod tests {
         let lib = lib(&env, None);
         let empty = lib.list(None, Some(BUILD), 4);
         assert!(empty.robes.is_empty());
-        let st = lib.vanilla_status(Some(BUILD), true);
+        let st = lib.vanilla_status(None, Some(BUILD), true);
         assert!(!st.present && !st.known_build, "{st:?}");
 
         // Unknown build: refused until the user allows it; the game is never written.
@@ -683,7 +898,7 @@ mod tests {
         assert!(lib.vanilla(&env.game(), Some(BUILD), false).is_err());
         assert!(lib.vanilla(&env.game(), None, true).is_err());
         let v = lib.vanilla(&env.game(), Some(BUILD), true).unwrap();
-        assert!(lib.vanilla_status(Some(BUILD), true).verified);
+        assert!(lib.vanilla_status(None, Some(BUILD), true).verified);
 
         let white1 = slot("ClothPlayerAtlasWhite1");
         env.write(
@@ -742,6 +957,10 @@ mod tests {
         let all: std::collections::BTreeSet<String> = (0..7).map(icon).collect();
         assert_eq!(all.len(), 7);
         assert_eq!(icon(4), icon(4), "cached and deterministic");
+        // The banner shows its own atlas for white tier 2 only; other tiers keep the original.
+        let banner = |v: u8| lib.list(None, Some(BUILD), v).robes[0].banner.clone();
+        assert!(banner(4).unwrap().starts_with("data:image/png;base64,"));
+        assert!((0..7).filter(|&v| v != 4).all(|v| banner(v).is_none()));
         lib.rename(&id, "Renamed", "").unwrap();
         assert_eq!(lib.list(None, Some(BUILD), 4).robes[0].name, "Renamed");
         lib.delete(&id).unwrap();
@@ -844,6 +1063,6 @@ mod tests {
         let lib = lib(&env, Some(env.p("nowhere")));
         assert!(lib.ensure_bundled().is_empty());
         assert!(lib.list(None, None, 0).robes.is_empty());
-        assert!(!lib.vanilla_status(None, false).present);
+        assert!(!lib.vanilla_status(None, None, false).present);
     }
 }

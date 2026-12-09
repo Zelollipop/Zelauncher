@@ -320,7 +320,7 @@ pub async fn export_save(
 
 // ---- Robes ----
 
-use crate::robes::{ImportReport, ImportSource, RobeLib, RobeList, VanillaStatus};
+use crate::robes::{AdoptResult, ImportReport, ImportSource, RobeLib, RobeList, VanillaStatus};
 
 /// The robe library, or why it could not be opened.
 pub struct Robes(pub Result<RobeLib, String>);
@@ -516,12 +516,11 @@ pub async fn vanilla_status(
     robes: State<'_, Robes>,
     verify: bool,
 ) -> AppResult<VanillaStatus> {
-    let build = state
-        .config()
-        .game_dir
-        .as_deref()
-        .and_then(steam_manager::game_build_id);
-    Ok(robes.lib()?.vanilla_status(build.as_deref(), verify))
+    let game_dir = state.config().game_dir;
+    let build = game_dir.as_deref().and_then(steam_manager::game_build_id);
+    Ok(robes
+        .lib()?
+        .vanilla_status(game_dir.as_deref(), build.as_deref(), verify))
 }
 
 /// Back up the original textures now (read-only on the game). Unknown builds need `allow_unknown`.
@@ -534,7 +533,48 @@ pub async fn vanilla_backup(
     let lib = robes.lib()?;
     let (game_dir, build) = game(&state.config())?;
     lib.vanilla(&game_dir, build.as_deref(), allow_unknown)?;
-    Ok(lib.vanilla_status(build.as_deref(), false))
+    Ok(lib.vanilla_status(Some(&game_dir), build.as_deref(), false))
+}
+
+/// Keeping a robe mod installed by hand, step 1: save its files (read-only on the game).
+#[tauri::command]
+pub async fn adopt_capture(
+    state: State<'_, AppState>,
+    robes: State<'_, Robes>,
+) -> AppResult<VanillaStatus> {
+    let lib = robes.lib()?;
+    let (game_dir, build) = game(&state.config())?;
+    lib.adopt_capture(&game_dir, build.as_deref())?;
+    Ok(lib.vanilla_status(Some(&game_dir), build.as_deref(), false))
+}
+
+/// Step 2, after Steam's "Verify integrity of game files": back up the originals, add the saved
+/// robe and install it again (the robe chosen for launching is not changed).
+#[tauri::command]
+pub async fn adopt_finish(
+    state: State<'_, AppState>,
+    robes: State<'_, Robes>,
+    name: String,
+    allow_unknown: bool,
+) -> AppResult<AdoptResult> {
+    if running() {
+        return Err(AppError("Journey is running: close it first.".into()));
+    }
+    let lib = robes.lib()?;
+    let (game_dir, build) = game(&state.config())?;
+    lib.adopt_finish(&game_dir, build.as_deref(), &name, allow_unknown)
+}
+
+/// Delete the saved robe files.
+#[tauri::command]
+pub async fn adopt_discard(
+    state: State<'_, AppState>,
+    robes: State<'_, Robes>,
+) -> AppResult<VanillaStatus> {
+    let lib = robes.lib()?;
+    let (game_dir, build) = game(&state.config())?;
+    lib.adopt_discard(build.as_deref())?;
+    Ok(lib.vanilla_status(Some(&game_dir), build.as_deref(), false))
 }
 
 /// Put the original textures back into the game folder. Returns the number of files written.

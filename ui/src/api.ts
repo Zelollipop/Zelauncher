@@ -96,6 +96,7 @@ export interface RobeView {
   white: boolean; // shown with the white robe
   icon: string; // data URL, for the robe value (colour and tier) the list was asked for
   custom_icon: boolean;
+  banner: string | null; // data URL of the robe's banner for that colour and tier, if it replaces that robe
   textures: number;
 }
 
@@ -129,12 +130,24 @@ export interface VanillaStatus {
   dir: string | null;
   known_build: boolean;
   message: string;
+  /** Keeping a robe mod installed by hand: none, possible (the game has one), saved (waiting for Verify). */
+  adopt: "none" | "possible" | "saved";
+}
+
+export interface AdoptResult {
+  id: string;
+  name: string;
+  red: boolean;
+  white: boolean;
+  warnings: string[];
+  installed: string | null; // what installing it in the game did
+  install_error: string | null; // why that failed (the robe is added all the same)
 }
 
 export interface StepResult {
   status: "ok" | "blocked" | "failed";
   detail: string;
-  action: "ignore_account" | "force_robe" | "allow_unknown" | null;
+  action: "ignore_account" | "force_robe" | "allow_unknown" | "adopt_robe" | null;
 }
 
 export interface BackupView {
@@ -189,6 +202,9 @@ export const api = {
   robeDelete: (id: string) => invoke<Config>("robe_delete", { id }),
   vanillaStatus: (verify = false) => invoke<VanillaStatus>("vanilla_status", { verify }),
   vanillaBackup: (allowUnknown = false) => invoke<VanillaStatus>("vanilla_backup", { allowUnknown }),
+  adoptCapture: () => invoke<VanillaStatus>("adopt_capture"),
+  adoptFinish: (name: string, allowUnknown = false) => invoke<AdoptResult>("adopt_finish", { name, allowUnknown }),
+  adoptDiscard: () => invoke<VanillaStatus>("adopt_discard"),
   vanillaRestore: (force = false) => invoke<number>("vanilla_restore", { force }),
   windowMinimize: () => invoke<void>("window_minimize"),
   windowToggleMaximize: () => invoke<void>("window_toggle_maximize"),
