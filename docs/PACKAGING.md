@@ -1,4 +1,4 @@
-# Packaging (M8)
+# Packaging
 
 Version **2.0.0** (workspace `Cargo.toml`, `src-tauri/tauri.conf.json`, `ui/package.json`).
 
@@ -41,7 +41,6 @@ ZELAUNCHER_GIT=git+https://github.com/Zelollipop/Zelauncher.git#tag=v2.0.0 makep
   `LICENSE`, `NOTICE.md` and the asset licences in `/usr/share/licenses/zelauncher/`.
 - With Rust from rustup instead of pacman, use `makepkg -d` (skips the `rust`/`cargo` package check).
 - `RUSTFLAGS=--remap-path-prefix` keeps build paths out of the binary (no "reference to $srcdir" warning).
-- Tested: builds (14.5 MB package), `check()` passes, and the installed layout finds its bundled robes.
 
 ## Windows installer
 Built by the `windows` job of `.github/workflows/build.yml` (`tauri build --bundles nsis`).
@@ -56,4 +55,4 @@ Built by the `windows` job of `.github/workflows/build.yml` (`tauri build --bund
 - `windows`: all tests, installer artifact.
 - `release`: on a `v*` tag, a **draft** GitHub release with the AppImage, the installer and `SHA256SUMS.txt`.
 
-To release: `git tag v2.0.0 && git push origin v2.0.0`, wait for the workflow, check the draft, publish it.
+A release is made by pushing a `v*` tag; the workflow attaches the files to a draft release, which is then published.

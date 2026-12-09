@@ -9,7 +9,7 @@
 | `Data/Textures/Bin/<file>.D3D11x64` | byte-identical to the wad member (verified for all 28 in build 5289039) |
 | `Data/Textures/Bin/<file>` (`.dds`) | 128-byte DDS header + pixels of the **same shape** |
 
-**Finding (M3):** in vanilla, the loose `.dds` pixels are *not* the same as the wad pixels
+**Note:** in vanilla, the loose `.dds` pixels are *not* the same as the wad pixels
 (25–50 % of bytes differ for every slot). They look like source art next to the cooked textures. So the backup
 stores the loose `.dds` files as they are and does not try to derive them. In the bundled robe mods (Zelo Nebula,
 Zelo Pink), all three copies agree.
@@ -30,8 +30,8 @@ Creating a backup:
 1. Reads the game read-only, checks that each loose `.D3D11x64` equals its wad member, and that each DDS parses and has
    the same pixel size as its wad member.
 2. **Known build** (hashes embedded from `known_vanilla/<build>.json`; 5289039 today): all 60 hashes must match.
-   Otherwise the user is told to run Steam's *Verify integrity of game files*.
-   **Unknown build:** refused unless the caller passes `TrustPolicy::AllowUnknownBuild` (the UI asks the user first).
+   Otherwise the backup is refused and Steam's *Verify integrity of game files* is suggested.
+   **Unknown build:** refused unless the caller passes `TrustPolicy::AllowUnknownBuild` (the UI asks for confirmation first).
 3. Refused if `robe_state.json` shows a Zelauncher robe still installed.
 4. Writes to `.incoming-*`, re-loads and verifies that copy, then renames it into place. An existing backup is never
    overwritten.
@@ -60,11 +60,11 @@ A robe is *for the red robe* if it replaces a red-robe atlas (`ClothPlayerAtlasR
 character's body and face (`Ninja`, `NinjaGlow`); *for the white robe* if it replaces a white-robe atlas
 (`ClothPlayerAtlasWhite1–3` or glows) or the white character (`NinjaWhite`, `NinjaWhiteGlow`); and for both if it only
 replaces textures both colours share (scarf, robe masks, `NinjaMask`) (`Robe::colors`). The app keeps one choice per colour
-(`robe_red`, `robe_white`), so a white-robe mod's scarf is never installed for a red-robe run: launching (M7) applies
+(`robe_red`, `robe_white`), so a white-robe mod's scarf is never installed for a red-robe run: launching applies
 the robe chosen for the colour of the save being played. The grid only lists the robes for the current colour.
 Zelo Nebula and Zelo Pink are for both colours. Both restyle the white robe, and both also draw a grin on the red
 character's face in `Ninja` (Pink: a toothy smile; Nebula: a grin and white eyes). Pink also changes the alpha of
-`ClothPlayerAtlasMask6` very slightly (most pixels by less than 16/255; no visible effect reported).
+`ClothPlayerAtlasMask6` very slightly (most pixels by less than 16/255).
 
 ### Icons (`icon.rs`)
 - **Rendered:** a 256×256 PNG of a hooded robe silhouette (like the original Zelauncher's robe icons) dressed in the
@@ -105,7 +105,7 @@ usable; if nothing is, the import is refused with the first reason. The strict A
     used and a warning is shown.
 
 ## Apply / restore (`apply`)
-1. The game build (from `appmanifest`) must equal the backup build. Otherwise the user must take a new backup.
+1. The game build (from `appmanifest`) must equal the backup build. Otherwise a new backup is required.
 2. Fast path: if `robe_state.json` has the same selection and every file still has the hash we wrote, nothing is
    done.
 3. If files were changed by something else (not vanilla, not our last write), the apply fails with
@@ -140,7 +140,8 @@ texture checked against the SHA-256 in `robe.json`, then renamed into place. A c
 from the resource, or that no longer loads, is rebuilt; entries no longer shipped are removed. A damaged resource is
 reported and skipped.
 
-Packaging (developer tool; reads the game to take a temporary vanilla backup, never writes to it):
+The packages are produced with these developer tools (they read the game to take a temporary vanilla backup and
+never write to it):
 ```sh
 cargo run --release -p robe_manager --example build_robe -- <Journey dir> 5289039 ../Zelo_Nebula resources/robes zelo-nebula "Zelo Nebula" "Alastor, re-edited by TofuRabbit"
 cargo run --release -p robe_manager --example build_robe -- <Journey dir> 5289039 ../Zelo_Pink resources/robes zelo-pink "Zelo Pink" "Purplemist4, re-edited by TofuRabbit"

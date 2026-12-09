@@ -18,7 +18,7 @@ Candidates are canonicalized (symlinks like `~/.steam/steam` collapse into one) 
 - Libraries = Steam root + every existing `path` in `steamapps/libraryfolders.vdf` (current format) or the
   numeric entries of the legacy `LibraryFolders` format.
 - Journey is found through `steamapps/appmanifest_638230.acf` in each library. The `apps` list in
-  `libraryfolders.vdf` is **not** used — on the reference machine it does not list Journey at all.
+  `libraryfolders.vdf` is **not** used — it does not reliably list Journey.
 - `installdir` must be a single plain path component (no `..`, separators, drive letters); the folder must
   contain `Journey.exe`, `Data/Wads/`, `Data/Textures/Bin/`. `buildid` is kept to detect game updates.
 
@@ -36,7 +36,7 @@ Candidates are canonicalized (symlinks like `~/.steam/steam` collapse into one) 
 3. `MostRecent = 1` in `loginusers.vdf` (older Steam).
 4. Latest `Timestamp` in `loginusers.vdf` (newer Steam has no `MostRecent`).
 
-The launcher should warn when the selected target account differs from the active one.
+The launch check stops when the save's account differs from the active one (see `ARCHITECTURE.md`).
 
 ## Save locations
 For the selected account, `SAVE.BIN` goes to (like the original Zelauncher):
@@ -61,4 +61,5 @@ Always through Steam, executed directly with fixed arguments (never a shell), fi
 `is_journey_running()` checks `/proc/*/cmdline` for `Journey.exe` on Linux (Proton/Wine) and
 `tasklist /FI "IMAGENAME eq Journey.exe"` on Windows, so saves and textures are never written while the game runs.
 
-Try it read-only on a real machine: `cargo run -p steam_manager --example detect` (ids/names masked; `--show` to reveal).
+`cargo run -p steam_manager --example detect` prints what detection finds on the current machine, read-only (ids
+and names masked; `--show` reveals them).

@@ -75,7 +75,7 @@ fn reference_save_labels_match_parsed_robe() {
             cfg.robe.tier(),
         );
         if name == "white/tier_2/ug" {
-            // Known Zelauncher data bug documented in docs/PHASE1.md: holds White tier 3.
+            // Known error in the original Zelauncher's data: this save holds White tier 3.
             assert_eq!(got, ("white", 3));
         } else {
             assert_eq!(got, expected, "{name}");

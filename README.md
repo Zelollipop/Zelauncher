@@ -218,5 +218,11 @@ Full details and licences: [`NOTICE.md`](NOTICE.md). Zelauncher 2.0 is free soft
 them.*
 
 ## For developers
-Building from source, the code layout and running the tests: [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md).
-The technical documents (save format, Steam detection, robes, packaging) are in [`docs/`](docs/).
+| Document | Contents |
+|---|---|
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | How the program is built: components, files, security model, launch pipeline, UI |
+| [`docs/SAVE_FORMAT.md`](docs/SAVE_FORMAT.md) | The `SAVE.BIN` format and how saves are generated |
+| [`docs/STEAM.md`](docs/STEAM.md) | How Steam, the game, accounts and save folders are found, and how the game is started |
+| [`docs/ROBES.md`](docs/ROBES.md) | Robe textures, the original-texture backup, robe packages, import and installation |
+| [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) | Building from source and running the tests |
+| [`docs/PACKAGING.md`](docs/PACKAGING.md) | How the Windows installer, AppImage and Arch package are built |

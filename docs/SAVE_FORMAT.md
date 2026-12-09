@@ -72,9 +72,9 @@ Players meet other players online during the journey; the game fills the compani
 saves start with empty lists (counts 0), the same state as a journey where nobody has been met yet.
 Patching an existing save keeps its companions and counters byte-for-byte (tested in both modes).
 
-## Open questions (to confirm in-game)
-- Does the game read `0x14`/`0x19A0` (e.g. scarf restored on checkpoint reload)? If Full mode ever misbehaves,
-  switch to Arckoor mode, which is proven by the web editor's user base.
-- Exact meaning of `0x04`; whether levels 7–11 need anything beyond `0x18`.
-- `0x158C` held the same 4 bytes in every Zelauncher save (likely the save owner's own ID); it is zeroed —
-  verify the game accepts that (Zelauncher saves from one account already worked on other accounts).
+## Fields of uncertain meaning
+- `0x04`, `0x14` and `0x19A0` are named from how they behave in real saves, not from the game's code. *Full* mode
+  keeps them consistent with real saves; *Arckoor* mode leaves them untouched, exactly like the web editor.
+- Levels 7–11 are set through `0x18` alone, as in the web editor.
+- `0x158C` holds the same 4 bytes in every original Zelauncher save (most likely the owning account's id). The
+  template zeroes it; saves from one account load on other accounts.

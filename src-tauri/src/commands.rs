@@ -318,7 +318,7 @@ pub async fn export_save(
     }))
 }
 
-// ---- Robes (M6) ----
+// ---- Robes ----
 
 use crate::robes::{ImportReport, ImportSource, RobeLib, RobeList, VanillaStatus};
 
@@ -581,7 +581,7 @@ pub fn window_drag(window: tauri::WebviewWindow) -> AppResult<()> {
     window.start_dragging().map_err(|e| AppError(e.to_string()))
 }
 
-// ---- Launch (M7): the UI runs these in order and shows each result ----
+// ---- Launch: the UI runs these in order and shows each result ----
 
 use crate::launch::{self as pipeline, StepResult};
 
