@@ -2595,7 +2595,7 @@ dependencies = [
 
 [[package]]
 name = "robe_manager"
-version = "2.1.1"
+version = "2.1.2"
 dependencies = [
  "flate2",
  "lzma-rust2",
@@ -2642,7 +2642,7 @@ checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 
 [[package]]
 name = "safe_fs"
-version = "2.1.1"
+version = "2.1.2"
 dependencies = [
  "sha2 0.10.9",
  "tempfile",
@@ -2659,7 +2659,7 @@ dependencies = [
 
 [[package]]
 name = "save_engine"
-version = "2.1.1"
+version = "2.1.2"
 dependencies = [
  "sha2 0.10.9",
 ]
@@ -3023,7 +3023,7 @@ checksum = "ff7589a1859b09232522bb9edf076ca7fcf14ded96685d3fa629db73023ffbb7"
 
 [[package]]
 name = "steam_manager"
-version = "2.1.1"
+version = "2.1.2"
 dependencies = [
  "tempfile",
  "winreg 0.55.0",
@@ -4503,7 +4503,7 @@ dependencies = [
 
 [[package]]
 name = "zelauncher"
-version = "2.1.1"
+version = "2.1.2"
 dependencies = [
  "base64 0.22.1",
  "robe_manager",

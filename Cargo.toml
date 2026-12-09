@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/safe_fs", "crates/save_engine", "crates/steam_manager", "crates/robe_manager", "src-tauri"]
 
 [workspace.package]
-version = "2.1.1"
+version = "2.1.2"
 edition = "2024"
 license = "GPL-3.0-only"
 authors = ["Zelollipop"]
