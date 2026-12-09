@@ -28,7 +28,7 @@ pre-made save for every combination, it builds the exact save you ask for. Its l
 ---
 
 ## What it can do
-- **Start at any level:** from Broken Bridge to the Snow, with every earlier symbol already collected.
+- **Start at any level:** from Broken Bridge to the Snow, with some extra levels too ;)
 - **Choose your robe:** red (tiers 1–4) or white (tiers 2–4).
 - **Choose your scarf length:** the launcher suggests the longest scarf you can really have when you enter that level.
 - **Choose your wayfarer symbol**, or let it pick one at random.
@@ -93,7 +93,7 @@ The main screen shows four blocks. Click one to change it, and click **Back** to
 |---|---|
 | **Level Select** | The chapter you start in. Earlier symbols count as collected. |
 | **Robe Select** | Robe tier, and **Toggle Color** to switch between red and white. The robe grid below shows your custom robes for that colour (see [Custom robes](#custom-robes)). |
-| **Scarf Length** | Drag the slider. The mark on it is the longest scarf possible when you enter that level, and **Use the longest** jumps there. You can go higher, but the game could not really give you that scarf there. |
+| **Scarf Length** | Drag the slider. The mark on it is the longest scarf possible when you enter that level, and **Use the longest** jumps there. You can go higher, but this would break the vanilla experience, be mindful of that. |
 | **Symbol Select** | Your wayfarer symbol. **Random Symbol** picks one for you. |
 
 Your choices are remembered for next time.
@@ -108,8 +108,8 @@ Click **Launch**. Four steps light up one after another:
 
 If a step fails, it shows why, and **Try again** runs it again.
 
-**More than one account?** A small **✦ account name** marker appears under the buttons. Click it to choose which
-account to play on. With only one account it stays hidden.
+**More than one account?** A small **✦ account name** marker appears under the buttons. Click it to choose on which
+account the change is being made. With only one account it stays hidden.
 
 ### Export
 **Export** saves the `SAVE.BIN` file wherever you like instead of launching, for example to share it or to install it
@@ -172,7 +172,7 @@ Where the launcher keeps its files (also shown in **About**):
    **Settings → Original robe textures → Restore**. Otherwise the custom robe stays in the game.
    (Steam's *Properties → Installed Files → Verify integrity of game files* also restores the original files.)
 2. **Windows:** *Settings → Apps → Installed apps → Zelauncher → Uninstall*.
-   **Linux AppImage:** delete the file. **Arch package:** `sudo pacman -R zelauncher`.
+   **Linux AppImage:** delete the file. **Arch package:** `sudo pacman -Rns zelauncher`.
 3. To remove your settings and backups as well, delete the two folders listed above. Keep them if you might want
    an old save back.
 
@@ -184,7 +184,6 @@ Where the launcher keeps its files (also shown in **About**):
 | Launch stops at **Check** saying it is a different account | Steam is logged into another account than the one you picked. Pick the right account with the **✦** marker, switch accounts in Steam, or click **Launch anyway**. |
 | Launch stops because Journey is running | Close Journey and try again. The launcher never changes files while the game is open. |
 | The robe step says the robe files were changed by something else | Another mod or tool changed them. **Replace them** lets the launcher install its robe anyway (the original backup is not affected). |
-| The robe step asks about an **unknown game version** | Journey was updated since this launcher was made. It still works, but it asks before backing up textures it has never seen. |
 | I want my old save back | **Settings → Save backups → Restore**. |
 | A custom robe looks wrong in game | Choose **Original** and launch, or use **Settings → Original robe textures → Restore**. |
 | The AppImage does not start | Make sure it is allowed to run as a program (see [Linux](#linux-appimage-works-on-any-distribution)). |
