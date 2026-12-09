@@ -1,7 +1,9 @@
 //! Developer tool: package a mod folder as a bundled robe, compressed for shipping.
-//! Reads the game (read-only) to take a temporary vanilla backup, then writes
+//! Reads the game (read-only) to take a temporary vanilla backup, or uses an existing backup when
+//! the first argument is a backup root (`<data dir>/vanilla`, holding `<build id>/manifest.json`),
+//! for a game that has a robe installed. Then writes
 //! `<out>/<id>/robe.json` and `<out>/<id>/textures/<slot>.dds.lzma` (see `robe_manager::bundled`).
-//! Usage: cargo run --release -p robe_manager --example build_robe -- <game dir> <build id> <mod folder> <out dir> <id> <name> [author]
+//! Usage: cargo run --release -p robe_manager --example build_robe -- <game dir | backup root> <build id> <mod folder> <out dir> <id> <name> [author]
 use std::path::Path;
 
 fn pack(data: &[u8]) -> Vec<u8> {
@@ -18,21 +20,25 @@ fn main() {
     let a: Vec<String> = std::env::args().collect();
     if a.len() < 7 {
         eprintln!(
-            "usage: build_robe <game dir> <build id> <mod folder> <out dir> <id> <name> [author]"
+            "usage: build_robe <game dir | backup root> <build id> <mod folder> <out dir> <id> <name> [author]"
         );
         std::process::exit(2);
     }
     let p = Path::new;
     let tmp = tempfile::TempDir::new().unwrap();
     let run = || -> Result<(), robe_manager::Error> {
-        let v = robe_manager::VanillaBackup::create(
-            p(&a[1]),
-            &tmp.path().join("vanilla"),
-            &a[2],
-            robe_manager::TrustPolicy::KnownBuildsOnly,
-            None,
-        )?
-        .load()?;
+        let backup = if p(&a[1]).join(&a[2]).join("manifest.json").is_file() {
+            robe_manager::VanillaBackup::open(p(&a[1]), &a[2])?
+        } else {
+            robe_manager::VanillaBackup::create(
+                p(&a[1]),
+                &tmp.path().join("vanilla"),
+                &a[2],
+                robe_manager::TrustPolicy::KnownBuildsOnly,
+                None,
+            )?
+        };
+        let v = backup.load()?;
         let store = robe_manager::RobeStore::new(
             &tmp.path().join("raw"),
             &tmp.path().join("user"),

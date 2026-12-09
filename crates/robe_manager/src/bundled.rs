@@ -131,6 +131,16 @@ fn install_one(
     Ok(true)
 }
 
+/// The packages shipped in `resources`, as (id, display name), sorted by id. Unreadable ones are
+/// left out.
+pub fn shipped(resources: &Path) -> Vec<(String, String)> {
+    subdirs(resources)
+        .iter()
+        .filter_map(|d| read_manifest(d).ok())
+        .map(|(_, m)| (m.id, m.name))
+        .collect()
+}
+
 /// Bring the cache in line with the resources: unpack new or changed packages and remove cache
 /// entries that are no longer shipped. Returns the ids unpacked now and one message per failure
 /// (a damaged resource is skipped, the others still install).
@@ -145,6 +155,17 @@ pub fn install_with(
     cache: &Path,
     sha256_file: &dyn Fn(&Path) -> std::io::Result<String>,
 ) -> Result<(Vec<String>, Vec<String>), Error> {
+    install_except(resources, cache, &[], sha256_file)
+}
+
+/// [`install_with`], leaving out the packages the user removed (`removed`, by id): they are not
+/// unpacked, and their cache entries are deleted as if they were no longer shipped.
+pub fn install_except(
+    resources: &Path,
+    cache: &Path,
+    removed: &[String],
+    sha256_file: &dyn Fn(&Path) -> std::io::Result<String>,
+) -> Result<(Vec<String>, Vec<String>), Error> {
     fs::create_dir_all(cache).map_err(|e| Error::io(cache, e))?;
     let mut unpacked = Vec::new();
     let mut errors = Vec::new();
@@ -155,6 +176,9 @@ pub fn install_with(
             .and_then(|n| n.to_str())
             .unwrap_or("")
             .to_owned();
+        if removed.contains(&name) {
+            continue;
+        }
         shipped.push(name.clone());
         match install_one(&res, cache, sha256_file) {
             Ok(true) => unpacked.push(name),

@@ -32,7 +32,7 @@ fn all_mod_layouts_are_recognised() {
     let env = Env::new();
     let v = env.backup();
     let s = slot("ClothPlayerAtlasWhite1");
-    for dir in ["Textures-bin", "Textures/Bin", "Data/Textures/Bin"] {
+    for dir in ["Textures-bin", "Textures/Bin", "Data/Textures/Bin", "Bin"] {
         let root = format!("mod-{}", dir.replace('/', "_"));
         env.write(&format!("{root}/{dir}/{}", s.file), &make_dds(42));
         let ins = inspect_mod_folder(&v, &env.p(&root));
@@ -157,6 +157,23 @@ fn bundled_packages_unpack_verified() {
     assert_eq!(cached.content_key(), robe.content_key());
     // Second run: nothing to do.
     assert!(bundled::install(&res_root, &cache).unwrap().0.is_empty());
+    assert_eq!(
+        bundled::shipped(&res_root),
+        vec![("nebula-test".to_owned(), "Nebula Test".to_owned())]
+    );
+    // Removed by the user: not unpacked, and its cache entry is deleted; back once no longer removed.
+    let removed = ["nebula-test".to_owned()];
+    let sha = |p: &std::path::Path| safe_fs::sha256_file(p);
+    let (now, errs) = bundled::install_except(&res_root, &cache, &removed, &sha).unwrap();
+    assert!(now.is_empty() && errs.is_empty());
+    assert!(!cache.join("nebula-test").exists());
+    assert!(
+        bundled::install_except(&res_root, &cache, &removed, &sha)
+            .unwrap()
+            .0
+            .is_empty()
+    );
+    assert_eq!(bundled::install(&res_root, &cache).unwrap().0.len(), 1);
     // A damaged cache file is repaired from the resource.
     std::fs::write(cached.texture_path(slot("ClothPlayerAtlasWhite1")), b"junk").unwrap();
     assert_eq!(bundled::install(&res_root, &cache).unwrap().0.len(), 1);

@@ -108,6 +108,8 @@ export interface RobeList {
   robes: RobeView[];
   broken: { folder: string; error: string }[];
   warnings: string[];
+  /** Bundled robes the user removed (Settings can bring them back). */
+  removed_bundled: { id: string; name: string }[];
 }
 
 export interface Finding {
@@ -204,6 +206,7 @@ export const api = {
   robeResetIcon: (id: string) => invoke<void>("robe_reset_icon", { id }),
   robeRename: (id: string, name: string, author: string) => invoke<void>("robe_rename", { id, name, author }),
   robeDelete: (id: string) => invoke<Config>("robe_delete", { id }),
+  robesRestoreBundled: () => invoke<void>("robes_restore_bundled"),
   vanillaStatus: (verify = false) => invoke<VanillaStatus>("vanilla_status", { verify }),
   vanillaBackup: (allowUnknown = false) => invoke<VanillaStatus>("vanilla_backup", { allowUnknown }),
   adoptCapture: () => invoke<VanillaStatus>("adopt_capture"),

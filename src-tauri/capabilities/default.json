@@ -35,6 +35,7 @@
     "allow-robe-reset-icon",
     "allow-robe-rename",
     "allow-robe-delete",
+    "allow-robes-restore-bundled",
     "allow-vanilla-status",
     "allow-adopt-capture",
     "allow-adopt-finish",

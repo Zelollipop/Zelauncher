@@ -2,7 +2,8 @@
 // A Journey-styled dialog over the launcher. Escape or a click outside closes it (emits `close`).
 import { onBeforeUnmount, onMounted } from "vue";
 
-const props = defineProps<{ title: string; wide?: boolean }>();
+// `solid`: a solid frame and solid action buttons (see .solidButtons) instead of the dashed look.
+const props = defineProps<{ title: string; wide?: boolean; solid?: boolean }>();
 const emit = defineEmits<{ close: [] }>();
 
 function onKey(e: KeyboardEvent) {
@@ -14,7 +15,7 @@ onBeforeUnmount(() => document.removeEventListener("keydown", onKey));
 
 <template>
   <div class="backdrop" @click.self="emit('close')">
-    <div class="dialog panel ui" :class="{ wide: props.wide }" role="dialog" :aria-label="props.title">
+    <div class="dialog panel ui" :class="{ wide: props.wide, solid: props.solid, solidButtons: props.solid }" role="dialog" :aria-label="props.title">
       <div class="head">
         <h2>{{ props.title }}</h2>
         <button type="button" class="link close" title="Close" @click="emit('close')">✕</button>
@@ -42,6 +43,10 @@ onBeforeUnmount(() => document.removeEventListener("keydown", onKey));
   flex-direction: column;
   background: rgba(30, 20, 12, 0.88);
   border: 2px dashed #ffffffb0;
+}
+
+.dialog.solid {
+  border: 2px solid #ffffff70;
 }
 
 .dialog.wide {

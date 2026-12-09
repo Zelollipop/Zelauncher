@@ -4,53 +4,65 @@
   "name": "Zelo Nebula",
   "author": "Alastor, re-edited by TofuRabbit",
   "textures": {
+    "ClothPlayerAtlasMask1": {
+      "sha256": "3b37d5ab67f2e0044ee69da7b1962678834a016eb239138243a10b7f277c3d04"
+    },
+    "ClothPlayerAtlasMask3": {
+      "sha256": "23e709b094066822f43436c83228c2df25d49ae20626e8493c30923c65110530"
+    },
+    "ClothPlayerAtlasMask5": {
+      "sha256": "d24f06fe13b4badf84d46e68f2ace0055a136c361b58d8b75260cd6d0818637d"
+    },
+    "ClothPlayerAtlasMask6": {
+      "sha256": "dcc6f646a8870f9995cffff0b2c582ab821a8eaecc9c78e52e0adc4f1cbb3119"
+    },
     "ClothPlayerAtlasWhite1": {
-      "sha256": "23792421abc2827cf1578438916574c5a6a6ec82ea10facb83ad2d92475c0bc8"
+      "sha256": "4d2d4abd663b5fa60fc48a30e7a77313b580193de1a69acdb9484ae2a6fd7414"
     },
     "ClothPlayerAtlasWhite2": {
-      "sha256": "6d37440663a653ef9b6a1462af564c482e52369d8f96a758c8cbb8b76d1ab5de"
+      "sha256": "bb257ef28fb9e62607ef534fd4e9917b3f0b043e65459676d4243d91eee1ab2f"
     },
     "ClothPlayerAtlasWhite3": {
-      "sha256": "170e481aa39fe3af331b187b01f92e85243439338fb2cbd4420b01aa5f31cc65"
+      "sha256": "308c788c248298e64d8ef081d7ba48290a97ef9537d6b44d2b5f4f992508d730"
     },
     "ClothPlayerAtlasWhiteGlow1": {
-      "sha256": "10fd880b8be4b93d48e8fa1e182608fbaa337250dde85a4d9f7a482373b2228d"
+      "sha256": "c36db1ddd7ece1ea8e18fbb5f6fd2635abc050a75e0321c72780fd85fbbb8087"
     },
     "ClothPlayerAtlasWhiteGlow2": {
-      "sha256": "610f61908cdbb4ce68004560ebace317cd8c74e0eef27552cc9a50eccd8564f2"
+      "sha256": "9c9b5c3b946b74a9ac821ecc5e99eb10e62011305bb0a5b82f80df16f0ab1b1f"
     },
     "ClothPlayerAtlasWhiteGlow3": {
-      "sha256": "49767b34a9f640c33c761d0414575338f535621b0ac42f9103bce542480c7fcf"
+      "sha256": "6252ac8fbd1f9582280c79a2ae372a57b40f0cfb92b7697f3473a034bb17bb71"
     },
     "ClothPlayerScarf": {
-      "sha256": "c289ef0c862b83c0c2e1d9fdd67f66bd6a51571d59f0bd8560b6b3273d5cb9c0"
+      "sha256": "e90a19dc757595400e53861c08d0f39bf19c57206c270ca5e8c83e6570e21b6d"
     },
     "ClothPlayerScarfFilled": {
-      "sha256": "7989ccc8be0477874c68f4b377a23130f1b22a44b547bee2e6e63607160e6ee1"
+      "sha256": "f5ffb11c4485dab8b12f747e713c03e0ecdb298d591b291668edf14d933ce8bf"
     },
     "ClothPlayerScarfGlow": {
-      "sha256": "1d47a02391899d079be203e123de159953ddc95a3c26d758ec39e891e6252f44"
+      "sha256": "e8da3f4afe47ce351c92eefe8e7130f2dbd48732a1f6e9f53164f4c6794375a5"
     },
     "ClothPlayerScarfGlowFilled": {
-      "sha256": "38152b8eaea2d9d30bcfae0d2903ec025360049dfd766cdb38300fb437d349d1"
+      "sha256": "5d8c559025b3ef6950bb9ca0602182343b156bad902db48f7d8d7b8a97609eac"
     },
     "ClothPlayerScarfMask": {
-      "sha256": "859ac307447760df0fd267c31ab7d2cbb89ce5eec00fbe344b0c4ce8a21456b2"
+      "sha256": "6ab57a6462a7834c2bd28208573870a01b19a8b7fb580ec8cc8c93ce1746352a"
     },
     "Ninja": {
-      "sha256": "db5c3d8ed588bec0c6380b3371d5b7351244d4df5e6fd9def92506ce910f8b93"
+      "sha256": "8c8d0ecbfa14e382b6c070312b22c26139e764a108436b78873bf0aa6a136cf0"
     },
     "NinjaGlow": {
-      "sha256": "510e87ab0a8f58b1374ee17692aaeb30a91e7c07be57558736113d168d65407e"
+      "sha256": "3bb444e14bd92dec24754b64f388ccf42a1e61737f335e4e308847f33da715a5"
     },
     "NinjaMask": {
-      "sha256": "21f2475e1d23d94aea5c93c33b0469fc7ba44ebbcdbff1711ca40f90decc4b2b"
+      "sha256": "eb7442d2dd1c0422345f8898ba9cf1baf887426fac786afccaada8cee9dc9ca2"
     },
     "NinjaWhite": {
-      "sha256": "64edc3ebd67162fd91024e7b4c6a658d2bf9aa630e9eebb513e75ba5ac339063"
+      "sha256": "b7fa8c58a356de5fd141eaccfe2415480602244b5735d6dcc252ed50fd2caf2a"
     },
     "NinjaWhiteGlow": {
-      "sha256": "af56fa456f53aefce9df5f0eee62d84675f0b845d98370afa30235e16c4890ef"
+      "sha256": "0767a061738c1b1ecc01a87169339c7cb8f56ae7c883324b9db5d70730e8ffec"
     }
   }
 }

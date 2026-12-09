@@ -71,7 +71,7 @@ fn real_backup_and_mod_parity() {
         &tmp.path().join("vanilla"),
     )
     .unwrap();
-    for (name, textures) in [("Zelo_Nebula", 16), ("Zelo_Pink", 17)] {
+    for (name, textures) in [("Zelo_Nebula", 20), ("Zelo_Pink", 17)] {
         let folder = mod_dir(name);
         // Every loose texture is read and agrees with the wads (no conflicts, nothing refused).
         let ins = inspect_mod_folder(&v, &folder);

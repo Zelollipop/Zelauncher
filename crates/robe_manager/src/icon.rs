@@ -309,16 +309,12 @@ pub struct VanillaLook {
     pub red_face: Option<Image>,
     /// `NinjaWhite` (the white character's face).
     pub white_face: Option<Image>,
-    /// `ClothPlayerScarf` (the scarf's colours).
-    pub scarf: Option<Image>,
-    /// `ClothPlayerScarfMask` (its glyphs).
-    pub scarf_mask: Option<Image>,
 }
 
 impl VanillaLook {
     /// The slots to read, in the order [`VanillaLook::from_dds`] takes them: the seven atlases,
-    /// `Ninja` and `NinjaWhite`, then the scarf and its mask.
-    pub const SLOTS: [&'static str; 11] = [
+    /// then `Ninja` and `NinjaWhite`.
+    pub const SLOTS: [&'static str; 9] = [
         "ClothPlayerAtlasRed0",
         "ClothPlayerAtlasRed1",
         "ClothPlayerAtlasRed2",
@@ -328,20 +324,16 @@ impl VanillaLook {
         "ClothPlayerAtlasWhite3",
         "Ninja",
         "NinjaWhite",
-        "ClothPlayerScarf",
-        "ClothPlayerScarfMask",
     ];
 
     /// Decode from DDS files in [`VanillaLook::SLOTS`] order (any may be missing or unreadable).
-    pub fn from_dds(dds: [Option<&[u8]>; 11]) -> VanillaLook {
+    pub fn from_dds(dds: [Option<&[u8]>; 9]) -> VanillaLook {
         let img = dds.map(|d| d.and_then(decode_dds));
-        let [a0, a1, a2, a3, a4, a5, a6, rf, wf, sc, sm] = img;
+        let [a0, a1, a2, a3, a4, a5, a6, rf, wf] = img;
         VanillaLook {
             atlases: [a0, a1, a2, a3, a4, a5, a6],
             red_face: rf,
             white_face: wf,
-            scarf: sc,
-            scarf_mask: sm,
         }
     }
 }
@@ -495,68 +487,42 @@ pub fn render_robe_banner_for(robe: &Robe, robe_value: u8) -> Option<Vec<u8>> {
     Some(render_banner(&decode_dds(&bytes)?))
 }
 
-/// Size of a scarf preview: one colour strip of `ClothPlayerScarf` laid on its side, like Arckoor's
+/// The texture the scarf preview is drawn from: the full scarf at rest, glyphs included, with
+/// none of the effects the game adds on top (glow, mask).
+pub const SCARF_SLOT: &str = "ClothPlayerScarfFilled";
+
+/// Size of a scarf preview: one colour strip of [`SCARF_SLOT`] laid on its side, like Arckoor's
 /// scarf pictures (the scarf's root on the left).
 pub const SCARF_SIZE: (u32, u32) = (2048, 96);
 
-/// A scarf preview, as PNG: the strip of `scarf` for the robe colour (red: x 32–128, white: x 416–512
-/// of 512), with the glyphs of `mask` (its green channel, same coordinates as the red strip):
-/// the glyph windows in the strip's border colour and the strokes in its body colour. An
-/// approximation of the look in game, close to Arckoor's pictures for the original textures.
-pub fn render_scarf(scarf: &Image, mask: Option<&Image>, white: bool) -> Vec<u8> {
-    encode_png(SCARF_SIZE.0, SCARF_SIZE.1, &scarf_rgba(scarf, mask, white))
+/// A scarf preview, as PNG: the strip of `scarf` (a [`SCARF_SLOT`] texture) for the robe colour
+/// (red: x 32–128, white: x 416–512 of 512), as it is, transparency included.
+pub fn render_scarf(scarf: &Image, white: bool) -> Vec<u8> {
+    encode_png(SCARF_SIZE.0, SCARF_SIZE.1, &scarf_rgba(scarf, white))
 }
 
-fn scarf_rgba(scarf: &Image, mask: Option<&Image>, white: bool) -> Vec<u8> {
+fn scarf_rgba(scarf: &Image, white: bool) -> Vec<u8> {
     let (len, across) = SCARF_SIZE;
-    let sx = |x: u32| x * scarf.width / 512;
     let x0 = if white { 416 } else { 32 };
     let mut rgba = Vec::with_capacity((len * across * 4) as usize);
     for i in 0..across {
+        let x = (x0 + i) * scarf.width / 512;
         for l in 0..len {
             let ty = (len - 1 - l) * scarf.height / len;
-            let mut p = scarf.px(sx(x0 + i), ty);
-            if p[3] > 0
-                && let Some(m) = mask
-            {
-                let g = m.px((32 + i) * m.width / 256, ty * m.height / scarf.height)[1];
-                let from = if g < 64 && (20..76).contains(&i) {
-                    Some(sx(x0 + 6))
-                } else if g > 192 {
-                    Some(sx(x0 + 48))
-                } else {
-                    None
-                };
-                if let Some(x) = from {
-                    let c = scarf.px(x, ty);
-                    p = [c[0], c[1], c[2], p[3]];
-                }
-            }
-            rgba.extend_from_slice(&p);
+            rgba.extend_from_slice(&scarf.px(x, ty));
         }
     }
     fill_hidden_colours(len as usize, across as usize, &mut rgba);
     rgba
 }
 
-/// The scarf preview of a robe for a colour, if it replaces the scarf or its glyph mask (the other
-/// one comes from `base`).
-pub fn render_robe_scarf_for(robe: &Robe, white: bool, base: &VanillaLook) -> Option<Vec<u8>> {
-    let read = |id: &str| -> Option<Image> {
-        if !robe.manifest.textures.contains_key(id) {
-            return None;
-        }
-        let bytes = safe_fs::read_capped(&robe.texture_path(slot(id)?), MAX_INPUT_FILE).ok()?;
-        decode_dds(&bytes)
-    };
-    let scarf = read("ClothPlayerScarf");
-    let mask = read("ClothPlayerScarfMask");
-    if scarf.is_none() && mask.is_none() {
+/// The scarf preview of a robe for a colour, if it replaces [`SCARF_SLOT`].
+pub fn render_robe_scarf_for(robe: &Robe, white: bool) -> Option<Vec<u8>> {
+    if !robe.manifest.textures.contains_key(SCARF_SLOT) {
         return None;
     }
-    let scarf = scarf.as_ref().or(base.scarf.as_ref())?;
-    let mask = mask.as_ref().or(base.scarf_mask.as_ref());
-    Some(render_scarf(scarf, mask, white))
+    let bytes = safe_fs::read_capped(&robe.texture_path(slot(SCARF_SLOT)?), MAX_INPUT_FILE).ok()?;
+    Some(render_scarf(&decode_dds(&bytes)?, white))
 }
 
 /// A short hash (16 hex digits) of some strings, for naming cached pictures.
@@ -831,38 +797,29 @@ mod tests {
     }
 
     #[test]
-    fn scarf_takes_the_strip_of_its_colour_and_the_mask_glyphs() {
-        // Strips: red x 32–128 (border 36..42 orange, body brown), white x 416–512 (cream).
-        let scarf = solid(512, 2048, |x, _| match x {
-            32..=42 => [200, 100, 10, 255],
-            43..=127 => [100, 40, 20, 255],
-            416..=511 => [230, 220, 190, 255],
+    fn scarf_is_the_strip_of_its_colour_as_it_is() {
+        // Strips: red x 32–128 (a glyph at rows 100..110), white x 416–512 (cream, half transparent).
+        let scarf = solid(512, 2048, |x, y| match x {
+            60..=70 if (100..110).contains(&y) => [255, 255, 255, 255],
+            32..=127 => [100, 40, 20, 255],
+            416..=511 => [230, 220, 190, 128],
             _ => [0, 0, 0, 0],
-        });
-        // Glyph window (G = 0) across x 60..70 of the red strip in the mask, rows 100..110.
-        let mask = solid(256, 2048, |x, y| {
-            let g = if (60..70).contains(&x) && (100..110).contains(&y) {
-                0
-            } else {
-                128
-            };
-            [0, g, 255, 255]
         });
         let (len, across) = SCARF_SIZE;
         let at = |rgba: &[u8], l: u32, i: u32| {
             let k = ((i * len + l) * 4) as usize;
             [rgba[k], rgba[k + 1], rgba[k + 2], rgba[k + 3]]
         };
-        let red = scarf_rgba(&scarf, Some(&mask), false);
+        let red = scarf_rgba(&scarf, false);
         // Laid on its side, root on the left: texture row y is at l = len - 1 - y.
         assert_eq!(at(&red, len - 1 - 500, 50), [100, 40, 20, 255]);
         assert_eq!(
             at(&red, len - 1 - 105, 32),
-            [200, 100, 10, 255],
-            "window in border colour"
+            [255, 255, 255, 255],
+            "glyph kept"
         );
-        let white = scarf_rgba(&scarf, None, true);
-        assert_eq!(at(&white, 10, 40), [230, 220, 190, 255]);
+        let white = scarf_rgba(&scarf, true);
+        assert_eq!(at(&white, 10, 40), [230, 220, 190, 128], "alpha kept");
         assert_eq!(white.len(), (len * across * 4) as usize);
     }
 

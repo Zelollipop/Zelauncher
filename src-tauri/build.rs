@@ -30,6 +30,7 @@ const COMMANDS: &[&str] = &[
     "robe_reset_icon",
     "robe_rename",
     "robe_delete",
+    "robes_restore_bundled",
     "vanilla_status",
     "adopt_capture",
     "adopt_finish",

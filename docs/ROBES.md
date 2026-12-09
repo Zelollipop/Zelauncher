@@ -68,7 +68,8 @@ To regenerate known hashes for a new build, run this read-only command:
 - Texture paths come from the slot table, never from JSON. Unknown slot ids and hash mismatches mark the package as
   broken; the UI lists it as an error.
 - The preview is checked by magic bytes (PNG, JPEG, WebP; ≤ 8 MB). SVG is refused.
-- Bundled robes are unpacked into their own cache folder and cannot be renamed or deleted. User robes are in
+- Bundled robes are unpacked into their own cache folder and cannot be renamed; they can be removed (see
+  *Bundled robes* below). User robes are in
   `<data dir>/robes`. The store refuses folder setups where the two overlap each other or the backup.
 
 ### Robe colours
@@ -82,7 +83,8 @@ leaves this colour's robe as it is can still be chosen for it, for its scarf, fa
 original robe with the robe's own face, and the tile's tooltip says so).
 Zelo Nebula and Zelo Pink are for both colours. Both restyle the white robe, and both also draw a grin on the red
 character's face in `Ninja` (Pink: a toothy smile; Nebula: a grin and white eyes). Pink also changes the alpha of
-`ClothPlayerAtlasMask6` very slightly (most pixels by less than 16/255).
+`ClothPlayerAtlasMask6` very slightly (most pixels by less than 16/255); Nebula replaces all four robe masks
+(`ClothPlayerAtlasMask1/3/5/6`).
 
 ### Icons (`icon.rs`)
 - **Rendered:** a 256×256 PNG of a hooded robe silhouette (like the original Zelauncher's robe icons) dressed in the
@@ -106,12 +108,11 @@ character's face in `Ninja` (Pink: a toothy smile; Nebula: a grin and white eyes
   robe selector shows that atlas the same way (`render_robe_banner_for`); otherwise the original picture, as the game
   keeps its own robe for that tier. Fully transparent pixels take the colour of their nearest visible neighbour
   (`fill_hidden_colours`), so texture filtering on the waving cloth cannot bleed hidden colours into its edges.
-- **Scarf:** when a robe replaces `ClothPlayerScarf` or `ClothPlayerScarfMask`, the scarf slider shows its scarf
-  (`render_robe_scarf_for`, 2048×96). `ClothPlayerScarf` (512×2048) holds four vertical strips: x 32–128 red,
-  160–256 a red variant, 288–384 icy, 416–512 white. The preview lays the strip of the save's colour on its side (root
-  on the left) and draws the glyphs of `ClothPlayerScarfMask` (256×2048, same x as the red strip; green 0 = glyph
-  window, 255 = glyph stroke, 128 = background) in the strip's border and body colours. The game's shader does more,
-  so this is an approximation; missing textures come from the originals.
+- **Scarf:** when a robe replaces `ClothPlayerScarfFilled`, the scarf slider shows its scarf
+  (`render_robe_scarf_for`, 2048×96). That texture is the full scarf at rest with its glyphs already drawn, and none
+  of the effects the game adds on top (`ClothPlayerScarf`, the glow textures and `ClothPlayerScarfMask` feed those).
+  It (512×2048) holds four vertical strips: x 32–128 red, 160–256 a red variant, 288–384 icy, 416–512 white. The
+  preview lays the strip of the save's colour on its side (root on the left), pixels and transparency as they are.
 - **Serving and caching:** the robe list names previews (`icon-<id>-<value>-<hash>.png`, `banner-…`, `scarf-…`,
   `custom-<id>-<size>x<mtime>.<ext>`) instead of embedding them. The webview loads them from the app's own
   `zlpreview:` scheme (`RobeLib::preview`), which only serves names of the current listing, draws a picture on its
@@ -136,7 +137,7 @@ usable; if nothing is, the import is refused with the first reason. The strict A
 - **DDS files:** each must match the vanilla shape exactly: width, height, depth, mips, cube flags, FourCC/DX10
   format, bit count and masks, data size. The header is normalised to vanilla. Picked files are matched to slots by
   file name (`ClothPlayerAtlasWhite1ClothPlayerAtlasWhite1.dds`).
-- **Mod folder:** wads in `Wads/` or `Data/Wads/`; loose textures in `Textures-bin/`, `Textures/Bin/` (Zelo Pink) or
+- **Mod folder:** wads in `Wads/` or `Data/Wads/`; loose textures in `Textures-bin/`, `Textures/Bin/` (Zelo Pink), `Bin/` (Zelo Nebula) or
   `Data/Textures/Bin/`.
   - Wads must have exactly the same members and sizes as vanilla.
   - Only changed player-robe members are taken. Changes to other members are ignored with a warning.
@@ -164,7 +165,7 @@ gzip bytes differ only because of compression settings). Run:
 ## Bundled robes (`bundled.rs`)
 | id | Name | Source folder | Author (manifest) | Textures | Packed |
 |---|---|---|---|---|---|
-| `zelo-nebula` | Zelo Nebula | `../Zelo_Nebula/` | Alastor, re-edited by TofuRabbit | 16 | 6.1 MB |
+| `zelo-nebula` | Zelo Nebula | `../Zelo_Nebula/` | Alastor, re-edited by TofuRabbit | 20 | 5.9 MB |
 | `zelo-pink` | Zelo Pink | `../Zelo_Pink/` | Purplemist4, re-edited by TofuRabbit | 17 | 4.6 MB |
 
 Shipped as Tauri resources (`resources/robes/` → `<resources>/robes/`), not in the binary:
@@ -173,15 +174,21 @@ Shipped as Tauri resources (`resources/robes/` → `<resources>/robes/`), not in
 <resources>/robes/<id>/textures/<slot>.dds.lzma     LZMA "alone" stream of textures/<slot>.dds
 ```
 A raw package is 43–44 MB. LZMA (preset 9, decoded by `lzma-rust2` with no extra dependencies) packs both robes into
-10.7 MB, against 12 MB with zstd -19 and 15.6 MB with gzip -9. Unpacking runs at about 250 MB/s.
+10.5 MB, against 12 MB with zstd -19 and 15.6 MB with gzip -9. Unpacking runs at about 250 MB/s.
 
 On start, the app unpacks them into `<data dir>/bundled_robes/<id>/` in the background: staged in a dot folder, every
 texture checked against the SHA-256 in `robe.json`, then renamed into place. A cache entry whose `robe.json` differs
 from the resource, or that no longer loads, is rebuilt; entries no longer shipped are removed. A damaged resource is
 reported and skipped.
 
+The user can remove a bundled robe from its tile menu: its id is added to `<data dir>/bundled_robes_removed.json`,
+its cache entry is deleted, and it is no longer unpacked or listed (`bundled::install_except`). The app's resources
+are not touched. A robe chosen for a colour goes back to *Original*. Settings → *Bundled robes* deletes the file, and
+the next listing unpacks them again.
+
 The packages are produced with these developer tools (they read the game to take a temporary vanilla backup and
-never write to it):
+never write to it; when a robe is installed, pass the launcher's backup root, e.g. `~/.local/share/zelauncher_v2/vanilla`,
+in place of the Journey dir):
 ```sh
 cargo run --release -p robe_manager --example build_robe -- <Journey dir> 5289039 ../Zelo_Nebula resources/robes zelo-nebula "Zelo Nebula" "Alastor, re-edited by TofuRabbit"
 cargo run --release -p robe_manager --example build_robe -- <Journey dir> 5289039 ../Zelo_Pink resources/robes zelo-pink "Zelo Pink" "Purplemist4, re-edited by TofuRabbit"

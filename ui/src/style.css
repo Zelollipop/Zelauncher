@@ -117,6 +117,16 @@ html {
 .btn.plain, .ui button.link { border-color: transparent; }
 .ui button.danger:hover:not(:disabled) { color: var(--bad); border-color: var(--bad); }
 
+/* Inside .solidButtons, plain action buttons get a solid, softer frame (white for the main action,
+   brighter on hover). Only choices (.choice: one of several options, the chosen one highlighted)
+   keep the dashed frame. */
+.solidButtons button:not(.choice) { border-style: solid; border-color: #ffffff70; }
+.solidButtons button:not(.choice):hover:not(:disabled) { border-color: #ffffffd0; }
+.solidButtons button.primary:not(.choice) { border-color: #ffffff; }
+.solidButtons button.link,
+.solidButtons button.link:hover:not(:disabled) { border-color: transparent; }
+.solidButtons button.danger:hover:not(:disabled) { border-color: var(--bad); }
+
 input[type="text"], select {
   font: inherit;
   font-family: system-ui, sans-serif;

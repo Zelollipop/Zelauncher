@@ -23,7 +23,7 @@ The crates do not depend on Tauri, and each is tested on its own. In `src-tauri/
 | | Linux | Windows |
 |---|---|---|
 | Settings: `config.json` | `$XDG_CONFIG_HOME/zelauncher_v2` (`~/.config/zelauncher_v2`) | `%APPDATA%\Zelauncher_v2` |
-| Data: `vanilla/`, `robes/`, `bundled_robes/`, `robe_state.json`, `save_backups/`, `background` | `$XDG_DATA_HOME/zelauncher_v2` (`~/.local/share/zelauncher_v2`) | `%LOCALAPPDATA%\Zelauncher_v2` |
+| Data: `vanilla/`, `robes/`, `bundled_robes/`, `bundled_robes_removed.json`, `robe_state.json`, `save_backups/`, `background` | `$XDG_DATA_HOME/zelauncher_v2` (`~/.local/share/zelauncher_v2`) | `%LOCALAPPDATA%\Zelauncher_v2` |
 
 Data is kept apart from settings because the vanilla texture backup is about 80 MB per game build and does not
 belong in a roaming profile.
@@ -120,7 +120,8 @@ Differences from the web editor:
 
 **Robe screen:** below the cloth, a grid of the robes available for the current colour: *Original*, the bundled
 robes, the user's robes and a **+** tile that opens the import wizard (choose files → check them → name and icon).
-Each colour remembers its own choice. A tile's menu offers rename, change icon and delete (user robes only).
+Each colour remembers its own choice. A tile's menu offers rename and delete for user robes, remove for bundled
+robes (Settings → *Bundled robes* brings them back), and change icon for all.
 
 **Title bar:** on Linux the window is created without the native GTK title bar (`tauri.linux.conf.json`) and the
 UI draws a slim one (move, minimise, maximise, close); edge resizing is handled by the windowing library. Windows keeps its native title bar.

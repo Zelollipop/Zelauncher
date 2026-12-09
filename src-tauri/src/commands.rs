@@ -511,6 +511,11 @@ pub fn robe_delete(
 }
 
 #[tauri::command]
+pub fn robes_restore_bundled(robes: State<'_, Robes>) -> AppResult<()> {
+    robes.lib()?.restore_bundled()
+}
+
+#[tauri::command]
 pub async fn vanilla_status(
     state: State<'_, AppState>,
     robes: State<'_, Robes>,

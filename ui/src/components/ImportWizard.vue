@@ -88,7 +88,7 @@ const STEPS = ["Choose the files", "Check them", "Name and icon"];
 </script>
 
 <template>
-  <Modal title="Add a robe" wide @close="close">
+  <Modal title="Add a robe" wide solid @close="close">
     <ol class="steps small" aria-label="Steps">
       <li v-for="(s, i) in STEPS" :key="s" :class="{ current: step === i + 1, done: step > i + 1 }">{{ s }}</li>
     </ol>
@@ -97,7 +97,7 @@ const STEPS = ["Choose the files", "Check them", "Name and icon"];
       <p>Choose a robe mod folder, or one or more <span class="mono">.dds</span> textures.</p>
       <p class="small muted">
         A mod folder holds <span class="mono">Wads/</span> and/or <span class="mono">Textures/Bin/</span>
-        (also <span class="mono">Textures-bin/</span> or <span class="mono">Data/…</span>). Loose textures are
+        (also <span class="mono">Bin/</span>, <span class="mono">Textures-bin/</span> or <span class="mono">Data/…</span>). Loose textures are
         matched by their file name, e.g. <span class="mono">ClothPlayerAtlasWhite1ClothPlayerAtlasWhite1.dds</span>.
         Your files are only read; the game is not changed here.
       </p>

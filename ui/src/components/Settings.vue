@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { api, errorText, type Config, type DirCheck, type SaveMode, type ThemeMode } from "../api";
 import { theme, reloadBackground } from "../theme";
 import DirField from "./DirField.vue";
 import AccountList from "./AccountList.vue";
 import VanillaPanel from "./VanillaPanel.vue";
 import SaveBackups from "./SaveBackups.vue";
+import { store, loadRobes } from "../store";
 
 const props = defineProps<{ config: Config }>();
 const emit = defineEmits<{ config: [c: Config] }>();
@@ -35,7 +36,19 @@ const useCustom = () => run(api.setPreferences({ custom_background: true }));
 // The picture is only loaded at startup when shown; load it here so it can be switched back on.
 onMounted(() => {
   if (!theme.customUrl) void reloadBackground();
+  void loadRobes(); // for the bundled robes the user removed
 });
+
+const removedRobes = computed(() => store.robes?.removed_bundled ?? []);
+async function restoreRobes() {
+  error.value = "";
+  try {
+    await api.robesRestoreBundled();
+    await loadRobes();
+  } catch (e) {
+    error.value = errorText(e);
+  }
+}
 
 async function pickBackground() {
   error.value = "";
@@ -56,7 +69,7 @@ async function clearBackground() {
 </script>
 
 <template>
-  <div class="settings stack ui">
+  <div class="settings stack ui solidButtons">
     <section class="panel stack">
       <h2>Appearance</h2>
       <label>Day or night</label>
@@ -65,6 +78,7 @@ async function clearBackground() {
           v-for="t in themes"
           :key="t.v"
           type="button"
+          class="choice"
           :class="{ primary: props.config.theme === t.v }"
           @click="setTheme(t.v)"
         >
@@ -75,6 +89,7 @@ async function clearBackground() {
       <div class="row">
         <button
           type="button"
+          class="choice"
           :class="{ primary: !props.config.custom_background || !theme.customUrl }"
           @click="useArt"
         >
@@ -83,6 +98,7 @@ async function clearBackground() {
         <button
           v-if="theme.customUrl"
           type="button"
+          class="choice"
           :class="{ primary: props.config.custom_background && theme.customUrl }"
           @click="useCustom"
         >
@@ -120,6 +136,19 @@ async function clearBackground() {
     </section>
 
     <section class="panel stack">
+      <h2>Bundled robes</h2>
+      <p v-if="removedRobes.length" class="small">
+        Removed: {{ removedRobes.map((r) => r.name).join(", ") }}.
+      </p>
+      <p v-else class="small muted">
+        Zelo Nebula and Zelo Pink come with the launcher. To remove one, open its menu (⋯) in the robe list.
+      </p>
+      <div v-if="removedRobes.length" class="row">
+        <button type="button" @click="restoreRobes">Bring them back</button>
+      </div>
+    </section>
+
+    <section class="panel stack">
       <h2>Original robe textures</h2>
       <VanillaPanel />
     </section>
@@ -128,10 +157,10 @@ async function clearBackground() {
       <h2>Advanced</h2>
       <label>How saves are written</label>
       <div class="row">
-        <button type="button" :class="{ primary: props.config.save_mode === 'full' }" @click="setMode('full')">
+        <button type="button" class="choice" :class="{ primary: props.config.save_mode === 'full' }" @click="setMode('full')">
           Full (recommended)
         </button>
-        <button type="button" :class="{ primary: props.config.save_mode === 'arckoor' }" @click="setMode('arckoor')">
+        <button type="button" class="choice" :class="{ primary: props.config.save_mode === 'arckoor' }" @click="setMode('arckoor')">
           Editor-identical
         </button>
       </div>

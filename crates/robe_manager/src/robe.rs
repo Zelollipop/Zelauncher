@@ -399,7 +399,7 @@ impl Inspection {
 /// Folders searched for wads inside a mod folder.
 pub const WAD_DIRS: [&str; 2] = ["Wads", "Data/Wads"];
 /// Folders searched for loose `.dds` files inside a mod folder.
-pub const TEXTURE_DIRS: [&str; 3] = ["Textures-bin", "Textures/Bin", "Data/Textures/Bin"];
+pub const TEXTURE_DIRS: [&str; 4] = ["Textures-bin", "Textures/Bin", "Data/Textures/Bin", "Bin"];
 
 fn check_dds(vanilla: &VanillaData, s: &Slot, bytes: &[u8]) -> Result<usize, String> {
     let info = DdsInfo::parse(bytes).map_err(|e| e.to_string())?;
@@ -409,7 +409,7 @@ fn check_dds(vanilla: &VanillaData, s: &Slot, bytes: &[u8]) -> Result<usize, Str
 }
 
 /// Inspect a mod folder. Layouts: `Wads/` or `Data/Wads/` (`*.Phyre.D3D11x64.gz`) and/or
-/// `Textures-bin/`, `Textures/Bin/` or `Data/Textures/Bin/` (`*.dds`).
+/// `Textures-bin/`, `Textures/Bin/`, `Data/Textures/Bin/` or `Bin/` (`*.dds`).
 ///
 /// Wad members are compared with vanilla: only managed slots whose pixels differ are taken, the
 /// Phyre header must be unchanged, and the archive structure must match vanilla exactly. Loose DDS

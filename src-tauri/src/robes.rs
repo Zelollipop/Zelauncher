@@ -5,6 +5,7 @@
 //! - `vanilla/<build>/`: the verified backup of the original textures (`robe_manager::vanilla`);
 //! - `robes/`: robes the user imported; `robes/.icons/<id>/` holds custom icons for bundled robes;
 //! - `bundled_robes/`: bundled robes unpacked from the app's resources (`<resources>/robes`, read-only);
+//!   `bundled_robes_removed.json`: ids of the bundled robes the user removed (not unpacked or listed);
 //! - `robe_state.json`: what Zelauncher last wrote to the game (`robe_manager::apply`);
 //! - `adopt/<build>/`: a robe mod that was installed by hand, saved from the game until the original
 //!   files are back (`robe_manager::adopt`);
@@ -41,7 +42,7 @@ pub struct RobeView {
     pub name: String,
     /// Author credit.
     pub author: Option<String>,
-    /// Shipped with the launcher (cannot be renamed or deleted).
+    /// Shipped with the launcher (cannot be renamed; removing it hides it until restored).
     pub bundled: bool,
     /// Shown with the red robe (it changes a red-robe texture, or only shared ones).
     pub red: bool,
@@ -79,6 +80,17 @@ pub struct RobeList {
     pub broken: Vec<BrokenView>,
     /// Problems unpacking the bundled robes.
     pub warnings: Vec<String>,
+    /// Bundled robes the user removed (Settings can bring them back).
+    pub removed_bundled: Vec<RemovedView>,
+}
+
+/// A bundled robe the user removed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct RemovedView {
+    /// Package id.
+    pub id: String,
+    /// Display name.
+    pub name: String,
 }
 
 /// State of the vanilla texture backup.
@@ -176,6 +188,8 @@ pub struct RobeLib {
     adopt_root: PathBuf,
     resources: Option<PathBuf>,
     cache: PathBuf,
+    /// Ids of the bundled robes the user removed (JSON list).
+    removed_file: PathBuf,
     state_file: PathBuf,
     bundled: Mutex<Option<Vec<String>>>,
     previews: PathBuf,
@@ -195,7 +209,7 @@ struct Listed {
 }
 
 /// Bump to draw all cached previews again (after a change to the renderers).
-const PREVIEW_VERSION: &str = "2";
+const PREVIEW_VERSION: &str = "3";
 
 /// The kinds of rendered preview.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -235,7 +249,7 @@ impl Preview {
         match self {
             Preview::Icon => true,
             Preview::Banner => has(icon::ROBE_ATLASES[usize::from(value.min(6))]),
-            Preview::Scarf => has("ClothPlayerScarf") || has("ClothPlayerScarfMask"),
+            Preview::Scarf => has(icon::SCARF_SLOT),
         }
     }
 
@@ -243,11 +257,7 @@ impl Preview {
     /// picture depends on, so a name always means the same picture.
     fn file_name(self, robe: &Robe, value: u8, base_key: &str) -> String {
         let value = self.value(value);
-        let base = if self == Preview::Banner {
-            ""
-        } else {
-            base_key
-        };
+        let base = if self != Preview::Icon { "" } else { base_key };
         let h = robe_manager::icon::content_hash(&[
             PREVIEW_VERSION,
             self.name(),
@@ -262,7 +272,7 @@ impl Preview {
         match self {
             Preview::Icon => Some(icon::render_robe_icon_for(robe, value, base)),
             Preview::Banner => icon::render_robe_banner_for(robe, value),
-            Preview::Scarf => icon::render_robe_scarf_for(robe, value >= 4, base),
+            Preview::Scarf => icon::render_robe_scarf_for(robe, value >= 4),
         }
     }
 }
@@ -284,6 +294,7 @@ impl RobeLib {
             adopt_root: data_dir.join("adopt"),
             resources,
             cache,
+            removed_file: data_dir.join("bundled_robes_removed.json"),
             state_file: data_dir.join("robe_state.json"),
             bundled: Mutex::new(None),
             previews: data_dir.join("cache").join("previews"),
@@ -299,9 +310,10 @@ impl RobeLib {
         if let Some(w) = &*done {
             return w.clone();
         }
+        let removed = self.removed_bundled();
         let warnings = match &self.resources {
             Some(res) if res.is_dir() => {
-                match robe_manager::bundled::install_with(res, &self.cache, &|p| {
+                match robe_manager::bundled::install_except(res, &self.cache, &removed, &|p| {
                     self.store.sha256_file(p)
                 }) {
                     Ok((_, errors)) => errors,
@@ -312,6 +324,70 @@ impl RobeLib {
         };
         *done = Some(warnings.clone());
         warnings
+    }
+
+    /// Ids of the bundled robes the user removed (a missing or unreadable file: none).
+    fn removed_bundled(&self) -> Vec<String> {
+        safe_fs::read_capped(&self.removed_file, 64 << 10)
+            .ok()
+            .and_then(|b| serde_json::from_slice::<Vec<String>>(&b).ok())
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|id| robe_manager::robe::valid_id(id))
+            .collect()
+    }
+
+    fn save_removed_bundled(&self, ids: &[String]) -> AppResult<()> {
+        let json = serde_json::to_vec_pretty(ids).expect("a list of strings serialises");
+        safe_fs::atomic_write(&self.removed_file, &json)
+            .map_err(|e| AppError(format!("{}: {e}", self.removed_file.display())))
+    }
+
+    /// Remove a bundled robe: remembered as removed, so it is no longer unpacked or listed, and its
+    /// unpacked copy is deleted. The app's resources are not touched; [`RobeLib::restore_bundled`]
+    /// brings it back.
+    fn remove_bundled(&self, id: &str) -> AppResult<()> {
+        let _guard = self.bundled.lock().expect("bundled lock");
+        let mut ids = self.removed_bundled();
+        if !ids.iter().any(|r| r == id) {
+            ids.push(id.to_owned());
+            ids.sort();
+            self.save_removed_bundled(&ids)?;
+        }
+        let dir = self.cache.join(id);
+        if dir.exists() {
+            std::fs::remove_dir_all(&dir)
+                .map_err(|e| AppError(format!("{}: {e}", dir.display())))?;
+        }
+        Ok(())
+    }
+
+    /// Bring back every bundled robe the user removed (unpacked again on the next listing).
+    pub fn restore_bundled(&self) -> AppResult<()> {
+        let mut done = self.bundled.lock().expect("bundled lock");
+        match std::fs::remove_file(&self.removed_file) {
+            Ok(()) => {}
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => return Err(AppError(format!("{}: {e}", self.removed_file.display()))),
+        }
+        *done = None;
+        Ok(())
+    }
+
+    /// The bundled robes the user removed that the app still ships, with their names.
+    fn removed_views(&self) -> Vec<RemovedView> {
+        let removed = self.removed_bundled();
+        if removed.is_empty() {
+            return Vec::new();
+        }
+        let Some(res) = self.resources.as_deref() else {
+            return Vec::new();
+        };
+        robe_manager::bundled::shipped(res)
+            .into_iter()
+            .filter(|(id, _)| removed.contains(id))
+            .map(|(id, name)| RemovedView { id, name })
+            .collect()
     }
 
     /// The original robes and faces icons fall back on, with a key that changes with their source:
@@ -507,6 +583,7 @@ impl RobeLib {
                 })
                 .collect(),
             warnings,
+            removed_bundled: self.removed_views(),
         }
     }
 
@@ -945,8 +1022,12 @@ impl RobeLib {
         Ok(())
     }
 
-    /// Delete a user robe.
+    /// Delete a user robe, or remove a bundled one (see [`RobeLib::remove_bundled`]).
     pub fn delete(&self, id: &str) -> AppResult<()> {
+        self.ensure_bundled();
+        if self.store.get(id)?.builtin {
+            return self.remove_bundled(id);
+        }
         Ok(self.store.delete(id)?)
     }
 }
@@ -1221,6 +1302,40 @@ mod tests {
             1
         );
         assert_eq!(env.game_hashes(), before);
+    }
+
+    #[test]
+    fn bundled_robes_can_be_removed_and_restored() {
+        let env = Env::new();
+        let lib = lib(&env, Some(env.p("nowhere")));
+        // A bundled robe as unpacked in the cache.
+        let v = lib.vanilla(&env.game(), Some(BUILD), true).unwrap();
+        let white1 = slot("ClothPlayerAtlasWhite1");
+        env.write(&format!("w/Textures/Bin/{}", white1.file), &make_dds(42));
+        let src = RobeStore::new(&env.p("src-b"), &env.p("src-u"), &env.p("data/vanilla")).unwrap();
+        let (robe, _) = src
+            .add_from_mod_folder(
+                &v,
+                &env.p("w"),
+                &RobeDraft {
+                    name: "Shipped".into(),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        std::fs::create_dir_all(env.p("data/bundled_robes")).unwrap();
+        std::fs::rename(&robe.dir, env.p("data/bundled_robes/shipped")).unwrap();
+        let listed = lib.list(None, Some(BUILD), 4);
+        assert!(listed.robes[0].bundled && listed.removed_bundled.is_empty());
+
+        lib.delete("shipped").unwrap();
+        assert!(!env.p("data/bundled_robes/shipped").exists());
+        assert!(lib.list(None, Some(BUILD), 4).robes.is_empty());
+        assert!(!lib.exists("shipped"));
+        assert_eq!(lib.removed_bundled(), vec!["shipped".to_owned()]);
+        lib.restore_bundled().unwrap();
+        assert!(lib.removed_bundled().is_empty());
+        assert!(!env.p("data/bundled_robes_removed.json").exists());
     }
 
     #[test]

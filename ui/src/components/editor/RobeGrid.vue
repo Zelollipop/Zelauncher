@@ -141,7 +141,7 @@ async function resetIcon() {
   if (r && (await run(api.robeResetIcon(r.id)))) iconFor.value = null;
 }
 
-// Two-step delete, as for accounts.
+// Two-step delete, as for accounts. A bundled robe is removed instead (Settings brings it back).
 async function remove(r: RobeView) {
   if (!confirmDelete.value) {
     confirmDelete.value = true;
@@ -213,6 +213,14 @@ function tooltip(r: RobeView) {
             <li class="cursorPointer" @click="startIcon(r)">Change icon…</li>
             <li v-if="!r.bundled" class="cursorPointer danger" @click="remove(r)">
               {{ confirmDelete ? "Click again to delete" : "Delete" }}
+            </li>
+            <li
+              v-else
+              class="cursorPointer danger"
+              title="Settings can bring it back"
+              @click="remove(r)"
+            >
+              {{ confirmDelete ? "Click again to remove" : "Remove" }}
             </li>
             <li v-if="r.bundled && r.author" class="credit">by {{ r.author }}</li>
           </ul>
