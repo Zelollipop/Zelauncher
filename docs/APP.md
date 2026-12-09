@@ -90,7 +90,7 @@ Changes from Arckoor's behaviour:
 - **Scarf:** the recommendation is the longest scarf possible when *entering* the level. It uses nathanj's tables,
   with the row chosen by the generated save's symbol count. A dashed mark shows it on the scarf. Changing the level
   or robe moves the scarf with that maximum when it was at the maximum, and lowers it when it would exceed the new
-  one. A longer scarf is allowed, with a note: other players can share glyphs during the level.
+  one. A longer scarf is allowed, with a note: it breaks vanilla experience. 
 - **Robe cloth:** uses curtains.js directly instead of vue-curtains. If WebGL is unavailable, too slow, or not ready
   within 4 s, the static robe image is shown instead. Arckoor's vertex shader is loaded with `highp`, because some
   WebKitGTK/ANGLE + driver setups (seen on an NVIDIA RTX 5080) run vertex `mediump` at 16 bits. There the noise
