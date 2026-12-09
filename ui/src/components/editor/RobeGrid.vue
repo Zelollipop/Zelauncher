@@ -33,10 +33,25 @@ const gridEl = ref<HTMLElement | null>(null);
 // The tiles scroll when they do not fit above the footer; a fade marks the side with more of them.
 const tilesEl = ref<HTMLElement | null>(null);
 const more = ref({ up: false, down: false });
+// Room for two full rows before the tiles scroll (measured, as the tile size follows the window).
+const twoRows = ref("");
+// Tells the robe selector when the tiles take more than one row, so it can make room for two.
+const emit = defineEmits<{ wraps: [boolean] }>();
+let wrapped = false;
 function onTilesScroll(scrolled = false) {
   if (scrolled === true) closeMenu();
   const el = tilesEl.value;
   if (!el) return;
+  const tile = el.querySelector<HTMLElement>(".tile");
+  if (tile) {
+    const cs = getComputedStyle(el);
+    const gap = parseFloat(cs.rowGap) || 0;
+    const pad = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+    twoRows.value = `${Math.ceil(2 * tile.offsetHeight + gap + pad)}px`;
+    const last = el.lastElementChild as HTMLElement | null;
+    const wraps = !!last && last.offsetTop > tile.offsetTop;
+    if (wraps !== wrapped) emit("wraps", (wrapped = wraps));
+  }
   more.value = { up: el.scrollTop > 1, down: el.scrollTop + el.clientHeight < el.scrollHeight - 1 };
 }
 const resize = new ResizeObserver(() => onTilesScroll());
@@ -158,6 +173,7 @@ function tooltip(r: RobeView) {
       ref="tilesEl"
       class="tiles"
       :class="{ moreUp: more.up, moreDown: more.down }"
+      :style="twoRows ? { minHeight: twoRows } : {}"
       role="listbox"
       aria-label="Robe textures"
       @scroll="onTilesScroll(true)"

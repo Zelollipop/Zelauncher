@@ -31,6 +31,8 @@ const wanted = () => props.src || props.robeData;
 let current: number | string = props.robeData;
 let failed = false;
 let readyTimer: ReturnType<typeof setTimeout> | undefined;
+// The banner's size can change without a window resize (smaller when the robe grid has two rows).
+const resize = new ResizeObserver(() => curtains?.resize?.());
 
 function fail() {
   if (failed) return;
@@ -88,6 +90,7 @@ onMounted(() => {
         plane.uniforms.time.value++;
       })
       .onError(fail);
+    if (planeEl.value) resize.observe(planeEl.value);
     // Never leave an empty space: fall back to the static image if the textures do not load.
     readyTimer = setTimeout(fail, 4000);
   } catch {
@@ -102,6 +105,7 @@ watch(
 
 onBeforeUnmount(() => {
   clearTimeout(readyTimer);
+  resize.disconnect();
   curtains?.dispose();
   curtains = null;
 });
