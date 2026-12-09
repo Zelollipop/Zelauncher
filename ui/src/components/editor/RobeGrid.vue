@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The robe library under the cloth view: Original Robe, the bundled robes, the user's robes and a "+"
 // tile that opens the import wizard. Right-click (or the ⋯ button) on a robe opens its menu.
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { api, errorText, ICON_GUIDELINES, previewUrl, type RobeView } from "../../api";
 import { store, loadRobes, selectRobe, setConfig, robeColor, chosenRobe } from "../../store";
 import { originalRobeIcons } from "../../images";
@@ -30,17 +30,46 @@ const newAuthor = ref("");
 const iconFor = ref<RobeView | null>(null);
 const gridEl = ref<HTMLElement | null>(null);
 
+// The tiles scroll when they do not fit above the footer; a fade marks the side with more of them.
+const tilesEl = ref<HTMLElement | null>(null);
+const more = ref({ up: false, down: false });
+function onTilesScroll(scrolled = false) {
+  if (scrolled === true) closeMenu();
+  const el = tilesEl.value;
+  if (!el) return;
+  more.value = { up: el.scrollTop > 1, down: el.scrollTop + el.clientHeight < el.scrollHeight - 1 };
+}
+const resize = new ResizeObserver(() => onTilesScroll());
+watch(
+  () => store.robes,
+  () => void nextTick(() => onTilesScroll()),
+);
+
 onMounted(() => {
   if (!store.robes) void loadRobes();
   document.addEventListener("click", onDocClick);
+  window.addEventListener("resize", closeMenu);
+  if (tilesEl.value) resize.observe(tilesEl.value);
+  onTilesScroll();
 });
-onBeforeUnmount(() => document.removeEventListener("click", onDocClick));
+onBeforeUnmount(() => {
+  document.removeEventListener("click", onDocClick);
+  window.removeEventListener("resize", closeMenu);
+  resize.disconnect();
+});
 
 function onDocClick(e: MouseEvent) {
   if (menuFor.value && gridEl.value && !(e.target as HTMLElement).closest(".menu, .more")) closeMenu();
 }
 
-function openMenu(id: string) {
+// The menu is placed against the window (above its tile), so the scrolling tile list cannot clip it.
+const menuPos = ref({ left: "0px", top: "0px" });
+function openMenu(id: string, e: Event) {
+  const tile = (e.currentTarget as HTMLElement | null)?.closest(".tile");
+  if (tile) {
+    const r = tile.getBoundingClientRect();
+    menuPos.value = { left: `${r.left + r.width / 2}px`, top: `${r.top}px` };
+  }
   menuFor.value = menuFor.value === id ? null : id;
   confirmDelete.value = false;
 }
@@ -125,7 +154,14 @@ function tooltip(r: RobeView) {
 
 <template>
   <div ref="gridEl" class="robeGrid">
-    <div class="tiles" role="listbox" aria-label="Robe textures">
+    <div
+      ref="tilesEl"
+      class="tiles"
+      :class="{ moreUp: more.up, moreDown: more.down }"
+      role="listbox"
+      aria-label="Robe textures"
+      @scroll="onTilesScroll(true)"
+    >
       <div
         class="tile cursorPointer"
         :class="{ selected: selected === null }"
@@ -147,19 +183,21 @@ function tooltip(r: RobeView) {
         :aria-selected="selected === r.id"
         :title="tooltip(r)"
         @click="selectRobe(r.id)"
-        @contextmenu.prevent="openMenu(r.id)"
+        @contextmenu.prevent="openMenu(r.id, $event)"
       >
         <img :src="previewUrl(r.icon)" alt="" loading="lazy" @dragstart.prevent />
         <span class="name">{{ r.name }}</span>
-        <button type="button" class="more" title="Robe options" @click.stop="openMenu(r.id)">⋯</button>
-        <ul v-if="menuFor === r.id" class="menu" @click.stop>
-          <li v-if="!r.bundled" class="cursorPointer" @click="startRename(r)">Rename…</li>
-          <li class="cursorPointer" @click="startIcon(r)">Change icon…</li>
-          <li v-if="!r.bundled" class="cursorPointer danger" @click="remove(r)">
-            {{ confirmDelete ? "Click again to delete" : "Delete" }}
-          </li>
-          <li v-if="r.bundled && r.author" class="credit">by {{ r.author }}</li>
-        </ul>
+        <button type="button" class="more" title="Robe options" @click.stop="openMenu(r.id, $event)">⋯</button>
+        <Teleport to="body">
+          <ul v-if="menuFor === r.id" class="menu" :style="menuPos" @click.stop>
+            <li v-if="!r.bundled" class="cursorPointer" @click="startRename(r)">Rename…</li>
+            <li class="cursorPointer" @click="startIcon(r)">Change icon…</li>
+            <li v-if="!r.bundled" class="cursorPointer danger" @click="remove(r)">
+              {{ confirmDelete ? "Click again to delete" : "Delete" }}
+            </li>
+            <li v-if="r.bundled && r.author" class="credit">by {{ r.author }}</li>
+          </ul>
+        </Teleport>
       </div>
 
       <div class="tile add cursorPointer" title="Add a robe" @click="wizard = true">
@@ -212,9 +250,11 @@ function tooltip(r: RobeView) {
 </template>
 
 <style scoped>
+/* Takes the room left above the footer buttons; past that the tiles scroll. */
 .robeGrid {
   --tile: clamp(44px, 8.5vh, 84px);
   width: 100%;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -226,7 +266,25 @@ function tooltip(r: RobeView) {
   justify-content: center;
   gap: clamp(4px, 1vw, 14px);
   max-width: 92vw;
-  padding: 4px 6px 0;
+  /* Always at least one row of tiles. */
+  min-height: calc(var(--tile) + 40px);
+  align-items: flex-start;
+  align-content: flex-start;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #ffffff66 transparent;
+  padding: 4px 6px;
+  --fade-up: 0px;
+  --fade-down: 0px;
+  mask-image: linear-gradient(to bottom, transparent, #000 var(--fade-up), #000 calc(100% - var(--fade-down)), transparent);
+}
+
+.tiles.moreUp {
+  --fade-up: 28px;
+}
+
+.tiles.moreDown {
+  --fade-down: 28px;
 }
 
 .tile {
@@ -303,18 +361,17 @@ function tooltip(r: RobeView) {
 }
 
 .menu {
-  position: absolute;
-  bottom: 100%;
-  left: 50%;
-  transform: translateX(-50%);
-  margin: 0 0 0.3em;
+  position: fixed;
+  transform: translate(-50%, calc(-100% - 0.3em));
+  margin: 0;
   padding: 0.3em 0;
   list-style: none;
   min-width: 11em;
   background: #191b26;
   border: 2px dashed #ffffff;
   border-radius: 6px;
-  font-size: 1.15em;
+  /* Shown on <body> (out of the tile): 1.15 × the tile text. */
+  font-size: calc(var(--font-size--subscript) * 0.62 * 1.15);
   text-align: center;
   z-index: 10;
 }

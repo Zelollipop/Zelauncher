@@ -120,7 +120,8 @@ character's face in `Ninja` (Pink: a toothy smile; Nebula: a grin and white eyes
   the same picture and the webview may cache it for good; files no listing names any more are deleted once per run.
 - **Listing:** checking a robe hashes its textures (tens of MB a robe). `RobeStore::with_hash_memo` remembers each
   texture's SHA-256 by path, size and modification time in `<data dir>/cache/texture_hashes.json`, so listing only
-  re-hashes changed files. Installing a robe in the game still hashes every byte it writes (`Robe::pixels`).
+  re-hashes changed files; the start-up check of the unpacked bundled robes uses it too (`bundled::install_with`).
+  Installing a robe in the game still hashes every byte it writes (`Robe::pixels`).
 - **Custom:** `RobeStore::set_icon` / `reset_icon`. Accepted: PNG, JPEG or WebP by magic bytes (never SVG), ≤ 2 MB,
   64–1024 px, square within 2 %. User robes keep it next to the manifest; bundled robes keep it in
   `<data dir>/robes/.icons/<id>/` (dot folders are not listed as robes), never in the app's resources.

@@ -76,11 +76,17 @@ fn subdirs(dir: &Path) -> Vec<PathBuf> {
 }
 
 /// Unpack one resource package into `cache/<id>` (staged, verified, then renamed).
-fn install_one(res: &Path, cache: &Path) -> Result<bool, Error> {
+fn install_one(
+    res: &Path,
+    cache: &Path,
+    sha256_file: &dyn Fn(&Path) -> std::io::Result<String>,
+) -> Result<bool, Error> {
     let (json, m) = read_manifest(res)?;
     let target = cache.join(&m.id);
     let current = fs::read(target.join("robe.json")).ok();
-    if current.as_deref() == Some(json.as_slice()) && Robe::load(&target, true).is_ok() {
+    if current.as_deref() == Some(json.as_slice())
+        && Robe::load_with(&target, true, sha256_file).is_ok()
+    {
         return Ok(false);
     }
     let tmp = cache.join(format!(".incoming-{}-{}", m.id, std::process::id()));
@@ -121,7 +127,7 @@ fn install_one(res: &Path, cache: &Path) -> Result<bool, Error> {
         let _ = fs::remove_dir_all(&tmp);
     }
     result?;
-    Robe::load(&target, true)?;
+    Robe::load_with(&target, true, sha256_file)?;
     Ok(true)
 }
 
@@ -129,6 +135,16 @@ fn install_one(res: &Path, cache: &Path) -> Result<bool, Error> {
 /// entries that are no longer shipped. Returns the ids unpacked now and one message per failure
 /// (a damaged resource is skipped, the others still install).
 pub fn install(resources: &Path, cache: &Path) -> Result<(Vec<String>, Vec<String>), Error> {
+    install_with(resources, cache, &|p| safe_fs::sha256_file(p))
+}
+
+/// [`install`] with the hashes of the unpacked textures taken from `sha256_file` (e.g.
+/// [`crate::RobeStore::sha256_file`], which remembers them between runs).
+pub fn install_with(
+    resources: &Path,
+    cache: &Path,
+    sha256_file: &dyn Fn(&Path) -> std::io::Result<String>,
+) -> Result<(Vec<String>, Vec<String>), Error> {
     fs::create_dir_all(cache).map_err(|e| Error::io(cache, e))?;
     let mut unpacked = Vec::new();
     let mut errors = Vec::new();
@@ -140,7 +156,7 @@ pub fn install(resources: &Path, cache: &Path) -> Result<(Vec<String>, Vec<Strin
             .unwrap_or("")
             .to_owned();
         shipped.push(name.clone());
-        match install_one(&res, cache) {
+        match install_one(&res, cache, sha256_file) {
             Ok(true) => unpacked.push(name),
             Ok(false) => {}
             Err(e) => errors.push(format!("bundled robe {name}: {e}")),

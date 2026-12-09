@@ -62,6 +62,11 @@ impl RobeStore {
         self
     }
 
+    /// SHA-256 of a file, remembered by path, size and modification time (see [`HashMemo`]).
+    pub fn sha256_file(&self, path: &Path) -> std::io::Result<String> {
+        self.memo.sha256_file(path)
+    }
+
     /// All valid robes (bundled first, then user, each sorted by id) and the broken ones.
     pub fn list(&self) -> (Vec<Robe>, Vec<BrokenRobe>) {
         let mut ok = Vec::new();

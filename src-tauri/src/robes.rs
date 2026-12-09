@@ -300,10 +300,14 @@ impl RobeLib {
             return w.clone();
         }
         let warnings = match &self.resources {
-            Some(res) if res.is_dir() => match robe_manager::bundled::install(res, &self.cache) {
-                Ok((_, errors)) => errors,
-                Err(e) => vec![format!("bundled robes: {e}")],
-            },
+            Some(res) if res.is_dir() => {
+                match robe_manager::bundled::install_with(res, &self.cache, &|p| {
+                    self.store.sha256_file(p)
+                }) {
+                    Ok((_, errors)) => errors,
+                    Err(e) => vec![format!("bundled robes: {e}")],
+                }
+            }
             _ => Vec::new(),
         };
         *done = Some(warnings.clone());
