@@ -2,17 +2,17 @@
 // The robe library under the cloth view: Original Robe, the bundled robes, the user's robes and a "+"
 // tile that opens the import wizard. Right-click (or the ⋯ button) on a robe opens its menu.
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
-import { api, errorText, ICON_GUIDELINES, type RobeView } from "../../api";
+import { api, errorText, ICON_GUIDELINES, previewUrl, type RobeView } from "../../api";
 import { store, loadRobes, selectRobe, setConfig, robeColor, chosenRobe } from "../../store";
 import { originalRobeIcons } from "../../images";
 import ImportWizard from "../ImportWizard.vue";
 import Modal from "../Modal.vue";
 
-// Only the robes made for the colour chosen above; each colour remembers its own choice.
+// Every robe, for either colour; each colour remembers its own choice. A robe that leaves this
+// colour's robe as it is still shows it (with its own face, scarf and so on).
 const color = computed(() => robeColor());
-const robes = computed(() => (store.robes?.robes ?? []).filter((r) => r[color.value]));
+const robes = computed(() => store.robes?.robes ?? []);
 const selected = computed(() => chosenRobe(color.value)?.id ?? null);
-const notice = ref("");
 // The Original tile follows the robe colour chosen above.
 const originalColor = color;
 const originalIcon = computed(() => originalRobeIcons[originalColor.value]);
@@ -112,17 +112,15 @@ async function remove(r: RobeView) {
 
 async function added(id: string) {
   wizard.value = false;
-  notice.value = "";
   await loadRobes();
-  const r = store.robes?.robes.find((x) => x.id === id);
-  if (!r || r[color.value]) {
-    await selectRobe(id);
-  } else {
-    notice.value = `${r.name} was added. It changes the ${r.white ? "white" : "red"} robe, so it appears when that colour is chosen.`;
-  }
+  await selectRobe(id);
 }
 
-const tooltip = (r: RobeView) => (r.author ? `${r.name} — by ${r.author}` : r.name);
+function tooltip(r: RobeView) {
+  const name = r.author ? `${r.name} — by ${r.author}` : r.name;
+  // Say so when it leaves this colour's robe as it is (it may still change the scarf or face).
+  return r[color.value] ? name : `${name} (does not change the ${color.value} robe itself)`;
+}
 </script>
 
 <template>
@@ -151,7 +149,7 @@ const tooltip = (r: RobeView) => (r.author ? `${r.name} — by ${r.author}` : r.
         @click="selectRobe(r.id)"
         @contextmenu.prevent="openMenu(r.id)"
       >
-        <img :src="r.icon" alt="" @dragstart.prevent />
+        <img :src="previewUrl(r.icon)" alt="" loading="lazy" @dragstart.prevent />
         <span class="name">{{ r.name }}</span>
         <button type="button" class="more" title="Robe options" @click.stop="openMenu(r.id)">⋯</button>
         <ul v-if="menuFor === r.id" class="menu" @click.stop>
@@ -169,7 +167,6 @@ const tooltip = (r: RobeView) => (r.author ? `${r.name} — by ${r.author}` : r.
         <span class="name">Add robe</span>
       </div>
     </div>
-    <p v-if="notice" class="note">{{ notice }}</p>
     <p v-if="error" class="err">{{ error }}</p>
     <p v-for="w in store.robes?.warnings ?? []" :key="w" class="err">{{ w }}</p>
     <p v-for="b in store.robes?.broken ?? []" :key="b.folder" class="err">{{ b.folder }}: {{ b.error }}</p>
@@ -198,7 +195,7 @@ const tooltip = (r: RobeView) => (r.author ? `${r.name} — by ${r.author}` : r.
     <Modal v-if="iconFor" :title="`Icon · ${iconFor.name}`" @close="iconFor = null">
       <div class="stack">
         <div class="row">
-          <img :src="iconFor.icon" alt="Current icon" class="preview" @dragstart.prevent />
+          <img :src="previewUrl(iconFor.icon)" alt="Current icon" class="preview" @dragstart.prevent />
           <ul class="guide small muted grow">
             <li v-for="g in ICON_GUIDELINES" :key="g">{{ g }}</li>
           </ul>
@@ -345,13 +342,6 @@ const tooltip = (r: RobeView) => (r.author ? `${r.name} — by ${r.author}` : r.
 .err {
   font-size: var(--font-size--small);
   color: var(--bad);
-  margin: 0.3em 0 0;
-  max-width: 80%;
-  text-align: center;
-}
-
-.note {
-  font-size: var(--font-size--small);
   margin: 0.3em 0 0;
   max-width: 80%;
   text-align: center;

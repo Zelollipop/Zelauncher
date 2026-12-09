@@ -367,7 +367,7 @@ pub fn robe_select(
         _ => return Err(AppError(format!("unknown robe colour {color:?}"))),
     };
     if let Some(id) = &id {
-        robes.lib()?.check_selectable(id, white)?;
+        robes.lib()?.check_selectable(id)?;
     }
     state
         .update(|c| {
@@ -672,7 +672,6 @@ pub async fn launch_robe(
             &game_dir,
             build.as_deref(),
             robe.as_deref(),
-            white,
             force,
             allow_unknown,
         ) {

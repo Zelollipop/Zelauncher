@@ -86,6 +86,35 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(state)
+        // Robe previews (`RobeLib::preview`), drawn on first request on a worker thread. Their names
+        // change with their content, so the webview may keep them for good.
+        .register_asynchronous_uri_scheme_protocol("zlpreview", |ctx, request, responder| {
+            use tauri::Manager;
+            let handle = ctx.app_handle().clone();
+            let name = request.uri().path().trim_start_matches('/').to_owned();
+            std::thread::spawn(move || {
+                let found = handle
+                    .state::<commands::Robes>()
+                    .0
+                    .as_ref()
+                    .ok()
+                    .and_then(|lib| lib.preview(&name));
+                let response = match found {
+                    Some((mime, bytes)) => tauri::http::Response::builder()
+                        .header("Content-Type", mime)
+                        .header("Cache-Control", "max-age=31536000, immutable")
+                        // The robe banner is a WebGL texture, which needs CORS from this origin.
+                        .header("Access-Control-Allow-Origin", "*")
+                        .body(bytes),
+                    None => tauri::http::Response::builder()
+                        .status(404)
+                        .body(Vec::new()),
+                };
+                if let Ok(r) = response {
+                    responder.respond(r);
+                }
+            });
+        })
         .setup(move |app| {
             use tauri::Manager;
             // Installed apps: the bundle's resource folder. Development builds run from

@@ -1,8 +1,10 @@
 //! The robe library: bundled robes (read-only) and user-added robes.
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use crate::Error;
+use crate::hash_memo::HashMemo;
 use crate::icon::{IconKind, validate_icon};
 use crate::robe::{
     Pixels, Robe, RobeDraft, clean_text, pixels_from_dds_files, pixels_from_mod_folder, slugify,
@@ -15,6 +17,7 @@ use crate::vanilla::VanillaData;
 pub struct RobeStore {
     builtin_dir: PathBuf,
     user_dir: PathBuf,
+    memo: Arc<HashMemo>,
 }
 
 /// A package that failed validation while listing.
@@ -48,7 +51,15 @@ impl RobeStore {
         Ok(RobeStore {
             builtin_dir: b,
             user_dir: u,
+            memo: Arc::new(HashMemo::new(None)),
         })
+    }
+
+    /// Keep the texture hashes checked while listing in `file` between runs (see [`HashMemo`]).
+    #[must_use]
+    pub fn with_hash_memo(mut self, file: PathBuf) -> RobeStore {
+        self.memo = Arc::new(HashMemo::new(Some(file)));
+        self
     }
 
     /// All valid robes (bundled first, then user, each sorted by id) and the broken ones.
@@ -71,7 +82,7 @@ impl RobeStore {
                 .collect();
             dirs.sort();
             for d in dirs {
-                match Robe::load(&d, builtin) {
+                match Robe::load_with(&d, builtin, &|p| self.memo.sha256_file(p)) {
                     Ok(r) if ok.iter().any(|o: &Robe| o.id() == r.id()) => {
                         broken.push(BrokenRobe {
                             dir: d,
@@ -86,6 +97,7 @@ impl RobeStore {
                 }
             }
         }
+        self.memo.save();
         (ok, broken)
     }
 
@@ -207,6 +219,16 @@ impl RobeStore {
         } else {
             self.user_dir.join(robe.id())
         }
+    }
+
+    /// The file of the user's own icon for a robe, if one is set (not read or checked: see
+    /// [`RobeStore::custom_icon`]).
+    pub fn custom_icon_file(&self, robe: &Robe) -> Option<PathBuf> {
+        let dir = self.icon_dir(robe);
+        ["png", "jpg", "webp"]
+            .iter()
+            .map(|ext| dir.join(format!("icon.{ext}")))
+            .find(|p| p.is_file())
     }
 
     /// The user's own icon for a robe, if set and still valid.

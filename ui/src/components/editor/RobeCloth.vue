@@ -76,6 +76,8 @@ onMounted(() => {
             // Load it as a texture of its own first (shared through curtains' cache), so setSource
             // copies it instead of uploading into the GPU texture of an original robe picture.
             const img = new Image();
+            // Served by the app's own scheme: a WebGL texture needs a CORS-clean image.
+            img.crossOrigin = "anonymous";
             img.src = next;
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
             plane.loadImage(img, { sampler: "uCustomRobe" }, (t: any) => {

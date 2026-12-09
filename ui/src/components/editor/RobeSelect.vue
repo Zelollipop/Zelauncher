@@ -3,7 +3,7 @@
 import { ref, computed } from "vue";
 import { store, setRobe, activeRobe } from "../../store";
 import { robeImages } from "../../images";
-import { robeInfo } from "../../api";
+import { previewUrl, robeInfo } from "../../api";
 import { wrap } from "../../util";
 import { theme } from "../../theme";
 import EditorLayout from "./Layout.vue";
@@ -19,7 +19,10 @@ const label = computed(() => {
 
 // The custom robe's own banner for this tier (none when it leaves this tier's robe as it is), once
 // the robe list has been loaded for the current tier.
-const banner = computed(() => (store.robesFor === robe.value ? (activeRobe()?.banner ?? null) : null));
+const banner = computed(() => {
+  const name = store.robesFor === robe.value ? activeRobe()?.banner : null;
+  return name ? previewUrl(name) : null;
+});
 
 function changeRobe(mode: number) {
   let robeData = robe.value;

@@ -77,7 +77,9 @@ character's body and face (`Ninja`, `NinjaGlow`); *for the white robe* if it rep
 (`ClothPlayerAtlasWhite1–3` or glows) or the white character (`NinjaWhite`, `NinjaWhiteGlow`); and for both if it only
 replaces textures both colours share (scarf, robe masks, `NinjaMask`) (`Robe::colors`). The app keeps one choice per colour
 (`robe_red`, `robe_white`), so a white-robe mod's scarf is never installed for a red-robe run: launching applies
-the robe chosen for the colour of the save being played. The grid only lists the robes for the current colour.
+the robe chosen for the colour of the save being played. The grid lists every robe for both colours: a robe that
+leaves this colour's robe as it is can still be chosen for it, for its scarf, face or masks (the icon then shows the
+original robe with the robe's own face, and the tile's tooltip says so).
 Zelo Nebula and Zelo Pink are for both colours. Both restyle the white robe, and both also draw a grin on the red
 character's face in `Ninja` (Pink: a toothy smile; Nebula: a grin and white eyes). Pink also changes the alpha of
 `ClothPlayerAtlasMask6` very slightly (most pixels by less than 16/255).
@@ -97,11 +99,28 @@ character's face in `Ninja` (Pink: a toothy smile; Nebula: a grin and white eyes
   Before a backup exists they are read from the game folder itself (read-only, `texture_from_game`), only when those
   files match the embedded original hashes of the build; otherwise plain robe colours and a drawn face are used.
   The Original tile always shows the old Zelauncher pictures (`red.png`, mirrored `white.png`). Uncompressed 32-bit and DXT1 textures are decoded (top mip only). The output depends only on
-  the textures (tested), and the app caches it per content key, robe value and source of the originals.
+  the textures (tested). Transparent cloth stays transparent: the figure is drawn with the atlas alpha
+  (premultiplied), so hidden pixel colours never show.
 - **Banner:** Arckoor's robe pictures (256×512) are the left half of the robe atlas turned on its side (atlas x → banner
   y, atlas y → banner x; checked against all seven). When a custom robe replaces the atlas of the selected tier, the
-  robe selector shows that atlas the same way (`render_robe_banner_for`, cached like the icons); otherwise the original
-  picture, as the game keeps its own robe for that tier.
+  robe selector shows that atlas the same way (`render_robe_banner_for`); otherwise the original picture, as the game
+  keeps its own robe for that tier. Fully transparent pixels take the colour of their nearest visible neighbour
+  (`fill_hidden_colours`), so texture filtering on the waving cloth cannot bleed hidden colours into its edges.
+- **Scarf:** when a robe replaces `ClothPlayerScarf` or `ClothPlayerScarfMask`, the scarf slider shows its scarf
+  (`render_robe_scarf_for`, 2048×96). `ClothPlayerScarf` (512×2048) holds four vertical strips: x 32–128 red,
+  160–256 a red variant, 288–384 icy, 416–512 white. The preview lays the strip of the save's colour on its side (root
+  on the left) and draws the glyphs of `ClothPlayerScarfMask` (256×2048, same x as the red strip; green 0 = glyph
+  window, 255 = glyph stroke, 128 = background) in the strip's border and body colours. The game's shader does more,
+  so this is an approximation; missing textures come from the originals.
+- **Serving and caching:** the robe list names previews (`icon-<id>-<value>-<hash>.png`, `banner-…`, `scarf-…`,
+  `custom-<id>-<size>x<mtime>.<ext>`) instead of embedding them. The webview loads them from the app's own
+  `zlpreview:` scheme (`RobeLib::preview`), which only serves names of the current listing, draws a picture on its
+  first request (on a worker thread) and keeps it in `<data dir>/cache/previews/`. The hash covers everything the
+  picture depends on (renderer version, robe content key, value, source of the originals), so a name always means
+  the same picture and the webview may cache it for good; files no listing names any more are deleted once per run.
+- **Listing:** checking a robe hashes its textures (tens of MB a robe). `RobeStore::with_hash_memo` remembers each
+  texture's SHA-256 by path, size and modification time in `<data dir>/cache/texture_hashes.json`, so listing only
+  re-hashes changed files. Installing a robe in the game still hashes every byte it writes (`Robe::pixels`).
 - **Custom:** `RobeStore::set_icon` / `reset_icon`. Accepted: PNG, JPEG or WebP by magic bytes (never SVG), ≤ 2 MB,
   64–1024 px, square within 2 %. User robes keep it next to the manifest; bundled robes keep it in
   `<data dir>/robes/.icons/<id>/` (dot folders are not listed as robes), never in the app's resources.

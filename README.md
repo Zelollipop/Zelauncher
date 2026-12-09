@@ -92,7 +92,7 @@ The main screen shows four blocks. Click one to change it, and click **Back** to
 | Block | What it does |
 |---|---|
 | **Level Select** | The chapter you start in. Earlier symbols count as collected. |
-| **Robe Select** | Robe tier, and **Toggle Color** to switch between red and white. The robe grid below shows your custom robes for that colour (see [Custom robes](#custom-robes)). |
+| **Robe Select** | Robe tier, and **Toggle Color** to switch between red and white. The robe grid below shows your custom robes (see [Custom robes](#custom-robes)). When a robe replaces that tier's robe, the banner shows it. |
 | **Scarf Length** | Drag the slider. The mark on it is the longest scarf possible when you enter that level, and **Use the longest** jumps there. You can go higher, but this would break the vanilla experience, be mindful of that. |
 | **Symbol Select** | Your wayfarer symbol. **Random Symbol** picks one for you. |
 
@@ -117,8 +117,10 @@ by hand. Nothing in the game folder is changed.
 
 ## Custom robes
 Open **Robe Select**. The grid lists **Original** (the game's own robe), the included robes and any you have added,
-for the current colour. Click one to choose it. Red and white each remember their own choice, and the robe is
-installed when you press **Launch**.
+for both colours. Click one to choose it. Red and white each remember their own choice, and the robe is
+installed when you press **Launch**. A robe made for the other colour can still be chosen: it keeps the game's own
+robe for this colour but brings its scarf, face or other changes. When a robe changes the scarf, the **Scarf Length**
+slider shows it (an approximation of the look in game).
 
 ### Add your own robe
 1. Click the **+** tile (**Add robe**).

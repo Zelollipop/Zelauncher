@@ -4,7 +4,7 @@
 import { computed } from "vue";
 import { theme } from "../../theme";
 import { store, levelName, activeRobe } from "../../store";
-import { robeInfo } from "../../api";
+import { previewUrl, robeInfo } from "../../api";
 import { levelArt, levelIcons, robeIcons } from "../../images";
 import WayfarerSymbol from "../WayfarerSymbol.vue";
 
@@ -37,7 +37,7 @@ const robeText = computed(() => {
       <div class="value robeValue">
         <img class="icon" :src="robeIcons[store.save.robe]" :alt="robeText" @dragstart.prevent />
         <!-- Custom robe textures: a small mark with the robe's icon. -->
-        <img v-if="custom" class="badge" :src="custom.icon" alt="" @dragstart.prevent />
+        <img v-if="custom" class="badge" :src="previewUrl(custom.icon)" alt="" @dragstart.prevent />
       </div>
       <span class="label">Robe Select</span>
     </div>

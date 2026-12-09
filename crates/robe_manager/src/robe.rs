@@ -118,6 +118,15 @@ pub(crate) fn clean_text(
 impl Robe {
     /// Load and validate a package folder: manifest, id, slot ids and texture hashes.
     pub fn load(dir: &Path, builtin: bool) -> Result<Robe, Error> {
+        Robe::load_with(dir, builtin, &|p| safe_fs::sha256_file(p))
+    }
+
+    /// [`Robe::load`] with the texture hashes taken from `sha256_file` (e.g. a [`crate::hash_memo::HashMemo`]).
+    pub fn load_with(
+        dir: &Path,
+        builtin: bool,
+        sha256_file: &dyn Fn(&Path) -> std::io::Result<String>,
+    ) -> Result<Robe, Error> {
         let p = dir.join("robe.json");
         let bytes = safe_fs::read_capped(&p, 1 << 20).map_err(|e| Error::io(&p, e))?;
         let manifest: RobeManifest = serde_json::from_slice(&bytes)
@@ -153,7 +162,7 @@ impl Robe {
             let s = slot(id)
                 .ok_or_else(|| Error::InvalidRobe(format!("unknown texture slot {id:?}")))?;
             let p = robe.texture_path(s);
-            let h = safe_fs::sha256_file(&p).map_err(|e| Error::io(&p, e))?;
+            let h = sha256_file(&p).map_err(|e| Error::io(&p, e))?;
             if h != rec.sha256 {
                 return Err(Error::InvalidRobe(format!(
                     "{} is damaged (hash mismatch)",

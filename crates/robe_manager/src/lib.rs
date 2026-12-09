@@ -16,6 +16,7 @@ pub mod adopt;
 pub mod apply;
 pub mod bundled;
 pub mod dds;
+pub mod hash_memo;
 pub mod icon;
 pub mod robe;
 pub mod slots;

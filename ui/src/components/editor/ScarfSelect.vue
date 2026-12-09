@@ -3,20 +3,28 @@
 // The recommendation is the longest scarf possible when *entering* the level (nathanj's tables, with
 // the row chosen by the generated save's symbol count), and is marked on the scarf.
 import { computed } from "vue";
-import { store, setScarf, currentMax, levelName } from "../../store";
-import { robeInfo } from "../../api";
+import { store, setScarf, currentMax, levelName, activeRobe } from "../../store";
+import { previewUrl, robeInfo } from "../../api";
 
 const color = computed(() => robeInfo(store.save.robe).color);
 const max = computed(() => currentMax());
 const scarfClass = computed(() => (color.value === "red" ? "red" : "white"));
+// The chosen robe's own scarf, when it changes it (an approximation of the look in game).
+const customScarf = computed(() => {
+  const name = activeRobe()?.scarf;
+  return name ? { backgroundImage: `url("${previewUrl(name)}")` } : {};
+});
 </script>
 
 <template>
   <div class="container">
     <div>Scarf Length - {{ store.save.scarf }}</div>
     <div class="scarfContainer">
-      <div :class="'scarf activeScarf ' + scarfClass" :style="{ width: (store.save.scarf / 30) * 100 + '%' }" />
-      <div :class="'scarf inactiveScarf ' + scarfClass" />
+      <div
+        :class="'scarf activeScarf ' + scarfClass"
+        :style="{ width: (store.save.scarf / 30) * 100 + '%', ...customScarf }"
+      />
+      <div :class="'scarf inactiveScarf ' + scarfClass" :style="customScarf" />
       <div class="maxMark" :style="{ left: (max / 30) * 100 + '%' }" title="Longest possible at the start of this level" />
       <input
         type="range"

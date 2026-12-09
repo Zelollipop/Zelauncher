@@ -1,6 +1,6 @@
 // Typed wrappers around the Rust commands (src-tauri/src/commands.rs).
 // Every file/folder dialog is opened on the Rust side; the UI never passes a path that is written to.
-import { invoke } from "@tauri-apps/api/core";
+import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 
 export type SaveMode = "full" | "arckoor";
 export type ThemeMode = "system" | "day" | "night";
@@ -94,11 +94,15 @@ export interface RobeView {
   bundled: boolean;
   red: boolean; // shown with the red robe
   white: boolean; // shown with the white robe
-  icon: string; // data URL, for the robe value (colour and tier) the list was asked for
+  icon: string; // preview name (see previewUrl), for the robe value (colour and tier) the list was asked for
   custom_icon: boolean;
-  banner: string | null; // data URL of the robe's banner for that colour and tier, if it replaces that robe
+  banner: string | null; // preview name of the robe's banner for that colour and tier, if it replaces that robe
+  scarf: string | null; // preview name of the robe's scarf for that colour, if it changes the scarf
   textures: number;
 }
+
+/** URL of a robe preview named by the robe list (served by the app, drawn on first use, then cached). */
+export const previewUrl = (name: string) => convertFileSrc(name, "zlpreview");
 
 export interface RobeList {
   robes: RobeView[];

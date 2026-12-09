@@ -176,12 +176,13 @@ pub const WHITE_CLOTH: [u8; 3] = [233, 218, 189];
 const FACE_V: (f32, f32) = (0.13, 0.24);
 
 /// Colour of the figure at a point (u: horizontal, v: vertical, in figure heights), or `None`
-/// outside it. `cloth(along, across)` samples the robe at `along` ∈ [0, 1] (top → hem) and
-/// `across` ∈ [0, 1]. With `face`, the face is taken from a `Ninja` texture instead of drawn.
+/// outside it, as straight RGBA. `cloth(along, across)` samples the robe at `along` ∈ [0, 1]
+/// (top → hem) and `across` ∈ [0, 1]; its alpha is kept, so see-through parts of a texture stay
+/// see-through. With `face`, the face is taken from a `Ninja` texture instead of drawn.
 fn figure(
     u: f32,
     v: f32,
-    cloth: &dyn Fn(f32, f32) -> [f32; 3],
+    cloth: &dyn Fn(f32, f32) -> [f32; 4],
     face: Option<&Image>,
 ) -> Option<[f32; 4]> {
     // Bottom edge: a gentle curve, lower in the middle like a swaying robe.
@@ -219,7 +220,7 @@ fn figure(
     let c = cloth(v, across * 0.5 + 0.5);
     // Rounded shading: darker towards the sides.
     let shade = 1.0 - 0.28 * across.abs().powi(3);
-    Some([c[0] * shade, c[1] * shade, c[2] * shade, 1.0])
+    Some([c[0] * shade, c[1] * shade, c[2] * shade, c[3]])
 }
 
 fn lin(c: u8) -> f32 {
@@ -229,9 +230,9 @@ fn lin(c: u8) -> f32 {
 /// Robe colour at `along` ∈ [0, 1] (top → hem) and `across` ∈ [0, 1] of a robe atlas (1024×256
 /// layout), or `flat` without one. Left half of the atlas: plain cloth for the upper 72 %, the hem
 /// pattern below.
-fn cloth_at(atlas: Option<&Image>, flat: [u8; 3], along: f32, across: f32) -> [f32; 3] {
+fn cloth_at(atlas: Option<&Image>, flat: [u8; 3], along: f32, across: f32) -> [f32; 4] {
     let Some(a) = atlas else {
-        return [lin(flat[0]), lin(flat[1]), lin(flat[2])];
+        return [lin(flat[0]), lin(flat[1]), lin(flat[2]), 1.0];
     };
     let x = if along < 0.72 {
         0.04 + (0.347 - 0.04) * along / 0.72
@@ -242,12 +243,16 @@ fn cloth_at(atlas: Option<&Image>, flat: [u8; 3], along: f32, across: f32) -> [f
         (x * a.width as f32) as u32,
         (across * (a.height - 1) as f32) as u32,
     );
-    [lin(p[0]), lin(p[1]), lin(p[2])]
+    [lin(p[0]), lin(p[1]), lin(p[2]), lin(p[3])]
 }
 
 /// Render the icon from a robe atlas (1024×256 layout), or a flat colour when `atlas` is `None`.
 /// `face` is a `Ninja` texture whose red face replaces the drawn one.
 pub fn render(atlas: Option<&Image>, flat: [u8; 3], face: Option<&Image>) -> Vec<u8> {
+    encode_png(ICON_SIZE, ICON_SIZE, &render_rgba(atlas, flat, face))
+}
+
+fn render_rgba(atlas: Option<&Image>, flat: [u8; 3], face: Option<&Image>) -> Vec<u8> {
     let n = ICON_SIZE as usize;
     let cloth = |along: f32, across: f32| cloth_at(atlas, flat, along, across);
     const SS: usize = 4; // 4×4 supersampling for smooth edges.
@@ -263,11 +268,12 @@ pub fn render(atlas: Option<&Image>, flat: [u8; 3], face: Option<&Image>) -> Vec
                     let fy = y as f32 + (sy as f32 + 0.5) / SS as f32;
                     let u = (fx - n as f32 / 2.0) / fig_h;
                     let v = (fy - margin) / fig_h;
+                    // Premultiplied, so the colour of see-through texels never shows.
                     if let Some(c) = figure(u, v, &cloth, face) {
                         for k in 0..3 {
-                            acc[k] += c[k];
+                            acc[k] += c[k] * c[3];
                         }
-                        acc[3] += 1.0;
+                        acc[3] += c[3];
                     }
                 }
             }
@@ -280,7 +286,7 @@ pub fn render(atlas: Option<&Image>, flat: [u8; 3], face: Option<&Image>) -> Vec
             }
         }
     }
-    encode_png(ICON_SIZE, ICON_SIZE, &rgba)
+    rgba
 }
 
 /// The robe atlas of each robe value (save `robe` 0–6: red tiers 1–4, white tiers 2–4).
@@ -303,12 +309,16 @@ pub struct VanillaLook {
     pub red_face: Option<Image>,
     /// `NinjaWhite` (the white character's face).
     pub white_face: Option<Image>,
+    /// `ClothPlayerScarf` (the scarf's colours).
+    pub scarf: Option<Image>,
+    /// `ClothPlayerScarfMask` (its glyphs).
+    pub scarf_mask: Option<Image>,
 }
 
 impl VanillaLook {
     /// The slots to read, in the order [`VanillaLook::from_dds`] takes them: the seven atlases,
-    /// then `Ninja` and `NinjaWhite`.
-    pub const SLOTS: [&'static str; 9] = [
+    /// `Ninja` and `NinjaWhite`, then the scarf and its mask.
+    pub const SLOTS: [&'static str; 11] = [
         "ClothPlayerAtlasRed0",
         "ClothPlayerAtlasRed1",
         "ClothPlayerAtlasRed2",
@@ -318,16 +328,20 @@ impl VanillaLook {
         "ClothPlayerAtlasWhite3",
         "Ninja",
         "NinjaWhite",
+        "ClothPlayerScarf",
+        "ClothPlayerScarfMask",
     ];
 
     /// Decode from DDS files in [`VanillaLook::SLOTS`] order (any may be missing or unreadable).
-    pub fn from_dds(dds: [Option<&[u8]>; 9]) -> VanillaLook {
+    pub fn from_dds(dds: [Option<&[u8]>; 11]) -> VanillaLook {
         let img = dds.map(|d| d.and_then(decode_dds));
-        let [a0, a1, a2, a3, a4, a5, a6, rf, wf] = img;
+        let [a0, a1, a2, a3, a4, a5, a6, rf, wf, sc, sm] = img;
         VanillaLook {
             atlases: [a0, a1, a2, a3, a4, a5, a6],
             red_face: rf,
             white_face: wf,
+            scarf: sc,
+            scarf_mask: sm,
         }
     }
 }
@@ -441,7 +455,33 @@ fn banner_rgba(atlas: &Image) -> Vec<u8> {
             rgba.extend_from_slice(&atlas.px(ax, ay));
         }
     }
+    fill_hidden_colours(w as usize, h as usize, &mut rgba);
     rgba
+}
+
+/// Give fully transparent pixels the colour of their nearest visible neighbour (alpha stays 0).
+/// The banner is drawn with texture filtering and mipmaps, which mix neighbouring texels: the
+/// colour a texture keeps under its transparent parts would otherwise show as a fringe.
+fn fill_hidden_colours(w: usize, h: usize, rgba: &mut [u8]) {
+    let mut queue: std::collections::VecDeque<usize> =
+        (0..w * h).filter(|&i| rgba[i * 4 + 3] > 0).collect();
+    let mut done: Vec<bool> = (0..w * h).map(|i| rgba[i * 4 + 3] > 0).collect();
+    while let Some(i) = queue.pop_front() {
+        let (x, y) = (i % w, i / w);
+        let near = [
+            (x > 0).then(|| i - 1),
+            (x + 1 < w).then(|| i + 1),
+            (y > 0).then(|| i - w),
+            (y + 1 < h).then(|| i + w),
+        ];
+        for j in near.into_iter().flatten() {
+            if !done[j] {
+                done[j] = true;
+                rgba.copy_within(i * 4..i * 4 + 3, j * 4);
+                queue.push_back(j);
+            }
+        }
+    }
 }
 
 /// The banner a robe shows for a robe value (0–6), if it replaces that tier's atlas (otherwise the
@@ -453,6 +493,80 @@ pub fn render_robe_banner_for(robe: &Robe, robe_value: u8) -> Option<Vec<u8>> {
     }
     let bytes = safe_fs::read_capped(&robe.texture_path(slot(id)?), MAX_INPUT_FILE).ok()?;
     Some(render_banner(&decode_dds(&bytes)?))
+}
+
+/// Size of a scarf preview: one colour strip of `ClothPlayerScarf` laid on its side, like Arckoor's
+/// scarf pictures (the scarf's root on the left).
+pub const SCARF_SIZE: (u32, u32) = (2048, 96);
+
+/// A scarf preview, as PNG: the strip of `scarf` for the robe colour (red: x 32–128, white: x 416–512
+/// of 512), with the glyphs of `mask` (its green channel, same coordinates as the red strip):
+/// the glyph windows in the strip's border colour and the strokes in its body colour. An
+/// approximation of the look in game, close to Arckoor's pictures for the original textures.
+pub fn render_scarf(scarf: &Image, mask: Option<&Image>, white: bool) -> Vec<u8> {
+    encode_png(SCARF_SIZE.0, SCARF_SIZE.1, &scarf_rgba(scarf, mask, white))
+}
+
+fn scarf_rgba(scarf: &Image, mask: Option<&Image>, white: bool) -> Vec<u8> {
+    let (len, across) = SCARF_SIZE;
+    let sx = |x: u32| x * scarf.width / 512;
+    let x0 = if white { 416 } else { 32 };
+    let mut rgba = Vec::with_capacity((len * across * 4) as usize);
+    for i in 0..across {
+        for l in 0..len {
+            let ty = (len - 1 - l) * scarf.height / len;
+            let mut p = scarf.px(sx(x0 + i), ty);
+            if p[3] > 0
+                && let Some(m) = mask
+            {
+                let g = m.px((32 + i) * m.width / 256, ty * m.height / scarf.height)[1];
+                let from = if g < 64 && (20..76).contains(&i) {
+                    Some(sx(x0 + 6))
+                } else if g > 192 {
+                    Some(sx(x0 + 48))
+                } else {
+                    None
+                };
+                if let Some(x) = from {
+                    let c = scarf.px(x, ty);
+                    p = [c[0], c[1], c[2], p[3]];
+                }
+            }
+            rgba.extend_from_slice(&p);
+        }
+    }
+    fill_hidden_colours(len as usize, across as usize, &mut rgba);
+    rgba
+}
+
+/// The scarf preview of a robe for a colour, if it replaces the scarf or its glyph mask (the other
+/// one comes from `base`).
+pub fn render_robe_scarf_for(robe: &Robe, white: bool, base: &VanillaLook) -> Option<Vec<u8>> {
+    let read = |id: &str| -> Option<Image> {
+        if !robe.manifest.textures.contains_key(id) {
+            return None;
+        }
+        let bytes = safe_fs::read_capped(&robe.texture_path(slot(id)?), MAX_INPUT_FILE).ok()?;
+        decode_dds(&bytes)
+    };
+    let scarf = read("ClothPlayerScarf");
+    let mask = read("ClothPlayerScarfMask");
+    if scarf.is_none() && mask.is_none() {
+        return None;
+    }
+    let scarf = scarf.as_ref().or(base.scarf.as_ref())?;
+    let mask = mask.as_ref().or(base.scarf_mask.as_ref());
+    Some(render_scarf(scarf, mask, white))
+}
+
+/// A short hash (16 hex digits) of some strings, for naming cached pictures.
+pub fn content_hash(parts: &[&str]) -> String {
+    let mut s = String::new();
+    for p in parts {
+        s.push_str(p);
+        s.push('\n');
+    }
+    safe_fs::sha256_hex(s.as_bytes())[..16].to_owned()
 }
 
 /// Average colour of an image (alpha ignored).
@@ -674,6 +788,82 @@ mod tests {
         assert_ne!(png, render(None, [40, 40, 200], None));
         // Round-trip through a decoder-free check: IHDR says RGBA 8-bit.
         assert_eq!(&png[24..26], &[8, 6]);
+    }
+
+    fn solid(width: u32, height: u32, px: impl Fn(u32, u32) -> [u8; 4]) -> Image {
+        let mut rgba = Vec::with_capacity((width * height * 4) as usize);
+        for y in 0..height {
+            for x in 0..width {
+                rgba.extend_from_slice(&px(x, y));
+            }
+        }
+        Image {
+            width,
+            height,
+            rgba,
+        }
+    }
+
+    #[test]
+    fn see_through_cloth_stays_see_through_in_icons() {
+        // Fully transparent magenta atlas: the figure's cloth is invisible, never magenta.
+        let clear = solid(1024, 256, |_, _| [255, 0, 255, 0]);
+        let icon = render_rgba(Some(&clear), RED_CLOTH, None);
+        let px: Vec<&[u8]> = icon.chunks(4).collect();
+        assert!(px.iter().all(|p| p[3] == 0 || p[..3] != [255, 0, 255]));
+        // Only the drawn face (not cloth) is left visible.
+        let visible = px.iter().filter(|p| p[3] > 0).count();
+        let opaque = solid(1024, 256, |_, _| [10, 20, 30, 255]);
+        let full = render_rgba(Some(&opaque), RED_CLOTH, None);
+        assert!(visible * 10 < full.chunks(4).filter(|p| p[3] > 0).count());
+    }
+
+    #[test]
+    fn hidden_colours_take_their_visible_neighbours() {
+        // 3×1: visible red, hidden magenta, hidden magenta.
+        let mut rgba = vec![200, 0, 0, 255, 255, 0, 255, 0, 255, 0, 255, 0];
+        fill_hidden_colours(3, 1, &mut rgba);
+        assert_eq!(rgba, vec![200, 0, 0, 255, 200, 0, 0, 0, 200, 0, 0, 0]);
+        // Nothing visible: left alone.
+        let mut none = vec![1, 2, 3, 0];
+        fill_hidden_colours(1, 1, &mut none);
+        assert_eq!(none, vec![1, 2, 3, 0]);
+    }
+
+    #[test]
+    fn scarf_takes_the_strip_of_its_colour_and_the_mask_glyphs() {
+        // Strips: red x 32–128 (border 36..42 orange, body brown), white x 416–512 (cream).
+        let scarf = solid(512, 2048, |x, _| match x {
+            32..=42 => [200, 100, 10, 255],
+            43..=127 => [100, 40, 20, 255],
+            416..=511 => [230, 220, 190, 255],
+            _ => [0, 0, 0, 0],
+        });
+        // Glyph window (G = 0) across x 60..70 of the red strip in the mask, rows 100..110.
+        let mask = solid(256, 2048, |x, y| {
+            let g = if (60..70).contains(&x) && (100..110).contains(&y) {
+                0
+            } else {
+                128
+            };
+            [0, g, 255, 255]
+        });
+        let (len, across) = SCARF_SIZE;
+        let at = |rgba: &[u8], l: u32, i: u32| {
+            let k = ((i * len + l) * 4) as usize;
+            [rgba[k], rgba[k + 1], rgba[k + 2], rgba[k + 3]]
+        };
+        let red = scarf_rgba(&scarf, Some(&mask), false);
+        // Laid on its side, root on the left: texture row y is at l = len - 1 - y.
+        assert_eq!(at(&red, len - 1 - 500, 50), [100, 40, 20, 255]);
+        assert_eq!(
+            at(&red, len - 1 - 105, 32),
+            [200, 100, 10, 255],
+            "window in border colour"
+        );
+        let white = scarf_rgba(&scarf, None, true);
+        assert_eq!(at(&white, 10, 40), [230, 220, 190, 255]);
+        assert_eq!(white.len(), (len * across * 4) as usize);
     }
 
     #[test]

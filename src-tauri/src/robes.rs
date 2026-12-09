@@ -7,7 +7,9 @@
 //! - `bundled_robes/`: bundled robes unpacked from the app's resources (`<resources>/robes`, read-only);
 //! - `robe_state.json`: what Zelauncher last wrote to the game (`robe_manager::apply`);
 //! - `adopt/<build>/`: a robe mod that was installed by hand, saved from the game until the original
-//!   files are back (`robe_manager::adopt`).
+//!   files are back (`robe_manager::adopt`);
+//! - `cache/previews/`: rendered robe icons, banners and scarves (see [`RobeLib::preview`]);
+//!   `cache/texture_hashes.json`: texture hashes checked while listing (`robe_manager::hash_memo`).
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -45,14 +47,16 @@ pub struct RobeView {
     pub red: bool,
     /// Shown with the white robe.
     pub white: bool,
-    /// Icon for the robe value the list was asked for, as a data URL (the user's picture, or
-    /// rendered from the textures for that colour and tier).
+    /// Icon for the robe value the list was asked for: a preview name (the user's picture, or
+    /// rendered from the textures for that colour and tier). See [`RobeLib::preview`].
     pub icon: String,
     /// The icon is the user's own picture.
     pub custom_icon: bool,
-    /// The robe's banner for that colour and tier (PNG data URL), when it replaces that tier's
+    /// Preview name of the robe's banner for that colour and tier, when it replaces that tier's
     /// robe; otherwise the UI shows the original banner.
     pub banner: Option<String>,
+    /// Preview name of the robe's scarf for that colour, when it changes the scarf.
+    pub scarf: Option<String>,
     /// Number of replaced textures.
     pub textures: usize,
 }
@@ -174,9 +178,93 @@ pub struct RobeLib {
     cache: PathBuf,
     state_file: PathBuf,
     bundled: Mutex<Option<Vec<String>>>,
-    icons: Mutex<HashMap<String, String>>,
+    previews: PathBuf,
+    /// What the last listing showed, for drawing its previews on request.
+    listed: Mutex<Listed>,
     vanilla_look: Mutex<Option<(String, Arc<VanillaLook>)>>,
     pending: Mutex<Option<Pending>>,
+}
+
+/// The robes of the last listing and where the original textures came from.
+#[derive(Default)]
+struct Listed {
+    robes: HashMap<String, Robe>,
+    game_dir: Option<PathBuf>,
+    build_id: Option<String>,
+    pruned: bool,
+}
+
+/// Bump to draw all cached previews again (after a change to the renderers).
+const PREVIEW_VERSION: &str = "2";
+
+/// The kinds of rendered preview.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Preview {
+    Icon,
+    Banner,
+    Scarf,
+}
+
+impl Preview {
+    fn name(self) -> &'static str {
+        match self {
+            Preview::Icon => "icon",
+            Preview::Banner => "banner",
+            Preview::Scarf => "scarf",
+        }
+    }
+
+    fn parse(s: &str) -> Option<Preview> {
+        [Preview::Icon, Preview::Banner, Preview::Scarf]
+            .into_iter()
+            .find(|k| k.name() == s)
+    }
+
+    /// The robe value a preview depends on: scarves only on the colour.
+    fn value(self, robe_value: u8) -> u8 {
+        match self {
+            Preview::Scarf if robe_value >= 4 => 4,
+            Preview::Scarf => 0,
+            _ => robe_value.min(6),
+        }
+    }
+
+    /// Whether the robe has this preview for a robe value (icons always do).
+    fn exists(self, robe: &Robe, value: u8) -> bool {
+        let has = |id: &str| robe.manifest.textures.contains_key(id);
+        match self {
+            Preview::Icon => true,
+            Preview::Banner => has(icon::ROBE_ATLASES[usize::from(value.min(6))]),
+            Preview::Scarf => has("ClothPlayerScarf") || has("ClothPlayerScarfMask"),
+        }
+    }
+
+    /// File name: `<kind>-<robe id>-<value>-<hash>.png`, the hash covering everything the
+    /// picture depends on, so a name always means the same picture.
+    fn file_name(self, robe: &Robe, value: u8, base_key: &str) -> String {
+        let value = self.value(value);
+        let base = if self == Preview::Banner {
+            ""
+        } else {
+            base_key
+        };
+        let h = robe_manager::icon::content_hash(&[
+            PREVIEW_VERSION,
+            self.name(),
+            &value.to_string(),
+            &robe.content_key(),
+            base,
+        ]);
+        format!("{}-{}-{value}-{h}.png", self.name(), robe.id())
+    }
+
+    fn render(self, robe: &Robe, value: u8, base: &VanillaLook) -> Option<Vec<u8>> {
+        match self {
+            Preview::Icon => Some(icon::render_robe_icon_for(robe, value, base)),
+            Preview::Banner => icon::render_robe_banner_for(robe, value),
+            Preview::Scarf => icon::render_robe_scarf_for(robe, value >= 4, base),
+        }
+    }
 }
 
 fn label_of(slot_id: &str) -> Option<String> {
@@ -188,7 +276,8 @@ impl RobeLib {
     pub fn new(data_dir: &Path, resources: Option<PathBuf>) -> AppResult<RobeLib> {
         let vanilla_root = data_dir.join("vanilla");
         let cache = data_dir.join("bundled_robes");
-        let store = RobeStore::new(&cache, &data_dir.join("robes"), &vanilla_root)?;
+        let store = RobeStore::new(&cache, &data_dir.join("robes"), &vanilla_root)?
+            .with_hash_memo(data_dir.join("cache").join("texture_hashes.json"));
         Ok(RobeLib {
             store,
             vanilla_root,
@@ -197,7 +286,8 @@ impl RobeLib {
             cache,
             state_file: data_dir.join("robe_state.json"),
             bundled: Mutex::new(None),
-            icons: Mutex::new(HashMap::new()),
+            previews: data_dir.join("cache").join("previews"),
+            listed: Mutex::new(Listed::default()),
             vanilla_look: Mutex::new(None),
             pending: Mutex::new(None),
         })
@@ -248,7 +338,7 @@ impl RobeLib {
         }
         // The pixels the game uses (from the wads), never the loose source files.
         let slots = VanillaLook::SLOTS.map(|id| robe_manager::slots::slot(id).expect("known slot"));
-        let t: [Option<Vec<u8>>; 9] = match (&backup, game_dir, build_id) {
+        let t: [Option<Vec<u8>>; VanillaLook::SLOTS.len()] = match (&backup, game_dir, build_id) {
             (Some(b), _, _) => match b.game_textures(&slots) {
                 Ok(v) => {
                     let mut it = v.into_iter();
@@ -267,42 +357,93 @@ impl RobeLib {
         (key, base)
     }
 
-    /// The icon for a robe value (0–6) and whether it is the user's picture.
-    fn icon_of(
-        &self,
-        robe: &Robe,
-        value: u8,
-        base: &VanillaLook,
-        base_key: &str,
-    ) -> (String, bool) {
-        if let Some((kind, bytes)) = self.store.custom_icon(robe) {
-            return (data_url(kind, &bytes), true);
+    /// The icon's preview name for a robe value (0–6) and whether it is the user's picture.
+    fn icon_of(&self, robe: &Robe, value: u8, base_key: &str) -> (String, bool) {
+        if let Some(f) = self.store.custom_icon_file(robe) {
+            // Named by size and modification time, so a new picture gets a new name.
+            let meta = std::fs::metadata(&f).ok();
+            let stamp = meta
+                .as_ref()
+                .and_then(|m| m.modified().ok())
+                .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                .map_or(0, |d| d.as_nanos());
+            let ext = f.extension().and_then(|e| e.to_str()).unwrap_or("png");
+            let len = meta.map_or(0, |m| m.len());
+            return (format!("custom-{}-{len}x{stamp}.{ext}", robe.id()), true);
         }
-        // Icons may use the original textures, so they depend on the backup too.
-        let key = format!("{}:{value}:{base_key}", robe.content_key());
-        let mut cache = self.icons.lock().expect("icon lock");
-        let url = cache
-            .entry(key)
-            .or_insert_with(|| {
-                data_url(
-                    IconKind::Png,
-                    &icon::render_robe_icon_for(robe, value, base),
-                )
-            })
-            .clone();
-        (url, false)
+        (Preview::Icon.file_name(robe, value, base_key), false)
     }
 
-    /// The banner for a robe value (0–6), if the robe replaces that tier's robe. Cached.
-    fn banner_of(&self, robe: &Robe, value: u8) -> Option<String> {
-        let key = format!("banner:{}:{value}", robe.content_key());
-        let mut cache = self.icons.lock().expect("icon lock");
-        let url = cache.entry(key).or_insert_with(|| {
-            icon::render_robe_banner_for(robe, value)
-                .map(|png| data_url(IconKind::Png, &png))
-                .unwrap_or_default()
-        });
-        (!url.is_empty()).then(|| url.clone())
+    /// A preview named by a listing, as (MIME type, bytes): a rendered picture (drawn on the first
+    /// request, then kept in `cache/previews/`) or the user's own icon. `None` for names that do not
+    /// belong to the current robes.
+    pub fn preview(&self, name: &str) -> Option<(&'static str, Vec<u8>)> {
+        if name.is_empty()
+            || name.len() > 160
+            || !name
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'.')
+        {
+            return None;
+        }
+        let (stem, ext) = name.rsplit_once('.')?;
+        let (kind, rest) = stem.split_once('-')?;
+        let (robe, game_dir, build_id) = {
+            let l = self.listed.lock().expect("listed lock");
+            let id = if kind == "custom" {
+                rest.rsplit_once('-')?.0
+            } else {
+                rest.rsplitn(3, '-').nth(2)?
+            };
+            (
+                l.robes.get(id)?.clone(),
+                l.game_dir.clone(),
+                l.build_id.clone(),
+            )
+        };
+        if kind == "custom" {
+            let (k, bytes) = self.store.custom_icon(&robe)?;
+            return (k.ext() == ext).then_some((k.mime(), bytes));
+        }
+        let kind = Preview::parse(kind)?;
+        let value: u8 = rest.rsplit('-').nth(1)?.parse().ok()?;
+        if ext != "png" || value > 6 || !kind.exists(&robe, value) {
+            return None;
+        }
+        let (base_key, base) = self.vanilla_look(game_dir.as_deref(), build_id.as_deref());
+        if kind.file_name(&robe, value, &base_key) != name {
+            return None;
+        }
+        let path = self.previews.join(name);
+        if let Ok(bytes) = safe_fs::read_capped(&path, 16 << 20) {
+            return Some(("image/png", bytes));
+        }
+        let png = kind.render(&robe, value, &base)?;
+        // A cache: failing to keep it only costs drawing it again.
+        let _ = std::fs::create_dir_all(&self.previews)
+            .and_then(|()| safe_fs::atomic_write(&path, &png));
+        Some(("image/png", png))
+    }
+
+    /// Delete cached previews that no listing names any more (once per run).
+    fn prune_previews(&self, robes: &[Robe], base_key: &str) {
+        let mut keep = std::collections::HashSet::new();
+        for r in robes {
+            for v in 0..7 {
+                for k in [Preview::Icon, Preview::Banner, Preview::Scarf] {
+                    keep.insert(k.file_name(r, v, base_key));
+                }
+            }
+        }
+        let Ok(entries) = std::fs::read_dir(&self.previews) else {
+            return;
+        };
+        for e in entries.flatten() {
+            let name = e.file_name().to_string_lossy().into_owned();
+            if name.ends_with(".png") && !keep.contains(&name) {
+                let _ = std::fs::remove_file(e.path());
+            }
+        }
     }
 
     /// All robes for the grid.
@@ -315,12 +456,25 @@ impl RobeLib {
     ) -> RobeList {
         let warnings = self.ensure_bundled();
         let (ok, broken) = self.store.list();
-        let (base_key, base) = self.vanilla_look(game_dir, build_id);
+        let (base_key, _) = self.vanilla_look(game_dir, build_id);
+        let value = robe_value.min(6);
+        {
+            let mut l = self.listed.lock().expect("listed lock");
+            l.robes = ok.iter().map(|r| (r.id().to_owned(), r.clone())).collect();
+            l.game_dir = game_dir.map(Path::to_path_buf);
+            l.build_id = build_id.map(str::to_owned);
+            if !l.pruned {
+                l.pruned = true;
+                self.prune_previews(&ok, &base_key);
+            }
+        }
+        let named =
+            |k: Preview, r: &Robe| k.exists(r, value).then(|| k.file_name(r, value, &base_key));
         RobeList {
             robes: ok
                 .iter()
                 .map(|r| {
-                    let (icon, custom_icon) = self.icon_of(r, robe_value.min(6), &base, &base_key);
+                    let (icon, custom_icon) = self.icon_of(r, value, &base_key);
                     let colors = r.colors();
                     RobeView {
                         id: r.id().to_owned(),
@@ -331,7 +485,8 @@ impl RobeLib {
                         white: colors.white,
                         icon,
                         custom_icon,
-                        banner: self.banner_of(r, robe_value.min(6)),
+                        banner: named(Preview::Banner, r),
+                        scarf: named(Preview::Scarf, r),
                         textures: r.manifest.textures.len(),
                     }
                 })
@@ -357,18 +512,11 @@ impl RobeLib {
         self.store.get(id).is_ok()
     }
 
-    /// A robe can be chosen for a colour only if it is meant for it.
-    pub fn check_selectable(&self, id: &str, white: bool) -> AppResult<()> {
+    /// Any robe can be chosen for either colour (one that changes only the other colour still
+    /// brings its scarf, masks and the rest); it only has to exist.
+    pub fn check_selectable(&self, id: &str) -> AppResult<()> {
         self.ensure_bundled();
-        let robe = self.store.get(id)?;
-        let c = robe.colors();
-        if (white && !c.white) || (!white && !c.red) {
-            return Err(AppError(format!(
-                "{} only changes the {} robe",
-                robe.manifest.name,
-                if white { "red" } else { "white" }
-            )));
-        }
+        self.store.get(id)?;
         Ok(())
     }
 
@@ -509,7 +657,6 @@ impl RobeLib {
         game_dir: &Path,
         build_id: Option<&str>,
         robe_id: Option<&str>,
-        white: bool,
         force: bool,
         allow_unknown: bool,
     ) -> Result<String, robe_manager::Error> {
@@ -517,16 +664,7 @@ impl RobeLib {
         let robe = match robe_id {
             Some(id) => {
                 self.ensure_bundled();
-                let r = self.store.get(id)?;
-                let c = r.colors();
-                if (white && !c.white) || (!white && !c.red) {
-                    return Err(robe_manager::Error::InvalidRobe(format!(
-                        "{} is not made for the {} robe",
-                        r.manifest.name,
-                        if white { "white" } else { "red" }
-                    )));
-                }
-                Some(r)
+                Some(self.store.get(id)?)
             }
             None => None,
         };
@@ -941,26 +1079,54 @@ mod tests {
         let r = &list.robes[0];
         assert!(r.custom_icon && !r.bundled && r.textures == 1);
         assert!(r.white && !r.red);
+        // The user's picture is served as it is; names of other robes or kinds are refused.
+        assert_eq!(lib.preview(&r.icon).unwrap().0, "image/png");
+        for bad in [
+            "",
+            "../x.png",
+            "icon-nope-4-0123456789abcdef.png",
+            "custom-nope-1x2.png",
+        ] {
+            assert!(lib.preview(bad).is_none(), "{bad}");
+        }
         assert_eq!(
             r.icon,
             lib.list(None, Some(BUILD), 0).robes[0].icon,
             "the user's picture is used for every tier"
         );
-        assert!(lib.check_selectable(&id, true).is_ok());
-        assert!(lib.check_selectable(&id, false).is_err());
+        // Any robe can be chosen for either colour.
+        assert!(lib.check_selectable(&id).is_ok());
+        assert!(lib.check_selectable("no-such-robe").is_err());
         assert_eq!(r.author.as_deref(), Some("Me"));
         lib.reset_icon(&id).unwrap();
-        let icon = |v: u8| lib.list(None, Some(BUILD), v).robes[0].icon.clone();
+        let icon = |v: u8| {
+            let name = lib.list(None, Some(BUILD), v).robes[0].icon.clone();
+            lib.preview(&name).unwrap().1
+        };
         assert!(!lib.list(None, Some(BUILD), 4).robes[0].custom_icon);
         // It only replaces the white tier-2 atlas: other tiers show their original atlas, and the
         // red ones the original red robe (from the backup), so all differ.
-        let all: std::collections::BTreeSet<String> = (0..7).map(icon).collect();
+        let all: std::collections::BTreeSet<Vec<u8>> = (0..7).map(icon).collect();
         assert_eq!(all.len(), 7);
-        assert_eq!(icon(4), icon(4), "cached and deterministic");
+        // Drawn once, then served from the cache folder.
+        let cached = std::fs::read_dir(env.p("data/cache/previews"))
+            .unwrap()
+            .count();
+        assert_eq!(icon(4), icon(4), "deterministic");
+        assert_eq!(
+            std::fs::read_dir(env.p("data/cache/previews"))
+                .unwrap()
+                .count(),
+            cached
+        );
         // The banner shows its own atlas for white tier 2 only; other tiers keep the original.
         let banner = |v: u8| lib.list(None, Some(BUILD), v).robes[0].banner.clone();
-        assert!(banner(4).unwrap().starts_with("data:image/png;base64,"));
+        assert!(lib.preview(&banner(4).unwrap()).is_some());
         assert!((0..7).filter(|&v| v != 4).all(|v| banner(v).is_none()));
+        assert!(
+            lib.list(None, Some(BUILD), 4).robes[0].scarf.is_none(),
+            "no scarf change"
+        );
         lib.rename(&id, "Renamed", "").unwrap();
         assert_eq!(lib.list(None, Some(BUILD), 4).robes[0].name, "Renamed");
         lib.delete(&id).unwrap();
@@ -979,7 +1145,7 @@ mod tests {
         let before = env.game_hashes();
         // Original robe on a game Zelauncher never touched: no backup, nothing read or written.
         let t = lib
-            .apply_for_launch(&env.game(), Some(BUILD), None, false, false, false)
+            .apply_for_launch(&env.game(), Some(BUILD), None, false, false)
             .unwrap();
         assert!(t.contains("has not changed"), "{t}");
         assert!(!env.p("data/vanilla").exists());
@@ -990,21 +1156,17 @@ mod tests {
         env.write(&format!("w/Textures/Bin/{}", white1.file), &make_dds(42));
         lib.import_inspect(v, ImportSource::Folder(env.p("w")), 4);
         let id = lib.import_commit("White Only", "").unwrap();
-        assert!(matches!(
-            lib.apply_for_launch(&env.game(), Some(BUILD), Some(&id), false, false, false),
-            Err(robe_manager::Error::InvalidRobe(_))
-        ));
         let t = lib
-            .apply_for_launch(&env.game(), Some(BUILD), Some(&id), true, false, false)
+            .apply_for_launch(&env.game(), Some(BUILD), Some(&id), false, false)
             .unwrap();
         assert!(t.starts_with("White Only installed"), "{t}");
         assert_ne!(env.game_hashes(), before);
         let t = lib
-            .apply_for_launch(&env.game(), Some(BUILD), Some(&id), true, false, false)
+            .apply_for_launch(&env.game(), Some(BUILD), Some(&id), false, false)
             .unwrap();
         assert!(t.contains("already in place"), "{t}");
         // Back to the original robe: exact vanilla files.
-        lib.apply_for_launch(&env.game(), Some(BUILD), None, false, false, false)
+        lib.apply_for_launch(&env.game(), Some(BUILD), None, false, false)
             .unwrap();
         assert_eq!(env.game_hashes(), before);
     }
@@ -1027,7 +1189,7 @@ mod tests {
         )
         .unwrap();
         let e = lib
-            .apply_for_launch(&env.game(), Some(BUILD), None, false, false, false)
+            .apply_for_launch(&env.game(), Some(BUILD), None, false, false)
             .unwrap_err();
         assert!(e.to_string().contains("Verify integrity"), "{e}");
     }
