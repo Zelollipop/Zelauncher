@@ -69,8 +69,8 @@ Steam installed from Flatpak or Snap is detected too.
 ### Arch Linux and derivatives (PKGBUILD)
 This builds the launcher from source and installs it like any other package, with a menu entry:
 ```sh
-git clone https://github.com/Zelollipop/Vibez_Zelauncher_v2.git
-cd Vibez_Zelauncher_v2/packaging/arch
+git clone -b v2 https://github.com/Zelollipop/Zelauncher.git
+cd Zelauncher/packaging/arch
 makepkg -si
 ```
 It needs `rust`, `cargo` and `deno` to build (makepkg tells you if any is missing). Details are in

@@ -32,7 +32,7 @@ NO_STRIP=true deno run -A ui/node_modules/@tauri-apps/cli/tauri.js build --bundl
 ```sh
 cd packaging/arch
 makepkg -si                     # builds the committed state of this repository
-ZELAUNCHER_GIT=git+https://github.com/Zelollipop/Vibez_Zelauncher_v2.git#tag=v2.0.0 makepkg -si   # a release (private repo: needs your GitHub login)
+ZELAUNCHER_GIT=git+https://github.com/Zelollipop/Zelauncher.git#tag=v2.0.0 makepkg -si   # a published release
 ```
 - Source: the repository the PKGBUILD lives in (`git+file://`), or `ZELAUNCHER_GIT`. Only committed files are built.
 - `prepare()` fetches crates (`--locked`) and the UI's npm packages (`deno install --frozen`, from `ui/deno.lock`);
