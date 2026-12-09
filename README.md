@@ -46,22 +46,22 @@ Download the file for your system from the **[Releases page](../../releases/late
 
 | Your system | File to download |
 |---|---|
-| Windows 10 or 11 | `Zelauncher_2.0.0_x64-setup.exe` |
-| Linux (any distribution) | `Zelauncher_2.0.0_amd64.AppImage` |
+| Windows 10 or 11 | `Zelauncher_2.1.0_x64-setup.exe` |
+| Linux (any distribution) | `Zelauncher_2.1.0_amd64.AppImage` |
 | Arch Linux, CachyOS, Manjaro… | build it with the PKGBUILD (see below), or use the AppImage |
 
 ### Windows
-1. Download `Zelauncher_2.0.0_x64-setup.exe` and double-click it.
+1. Download `Zelauncher_2.1.0_x64-setup.exe` and double-click it.
 2. Windows may show a blue **"Windows protected your PC"** window. This appears because the launcher is made by a
    hobbyist and is not paid-signed, not because something is wrong. Click **More info**, then **Run anyway**.
 3. Follow the installer. It installs for your user only and does not need administrator rights.
 4. Start **Zelauncher 2.0** from the Start menu.
 
 ### Linux (AppImage, works on any distribution)
-1. Download `Zelauncher_2.0.0_amd64.AppImage`.
+1. Download `Zelauncher_2.1.0_amd64.AppImage`.
 2. Allow it to run: right-click the file → **Properties** → **Permissions** → tick **Allow executing file as
    program** (the wording changes a little between desktops). Or in a terminal:
-   `chmod +x Zelauncher_2.0.0_amd64.AppImage`
+   `chmod +x Zelauncher_2.1.0_amd64.AppImage`
 3. Double-click it to start.
 
 Steam installed from Flatpak or Snap is detected too.
@@ -129,6 +129,8 @@ installed when you press **Launch**.
 
 The first time you add or use a custom robe, the launcher asks to **back up** the game's original robe textures. This
 takes a moment, happens only once per game version, and lets it put the original robe back at any time.
+If you had already installed a robe mod by hand, the launcher offers to **keep it**: it saves your robe, asks you to
+let Steam restore the original files once, then adds your robe to the list and puts it back in the game.
 
 ### Robe icons
 Each robe gets an icon drawn from its own textures. To use your own picture instead, open the robe's menu (the
@@ -184,6 +186,7 @@ Where the launcher keeps its files (also shown in **About**):
 | Launch stops at **Check** saying it is a different account | Steam is logged into another account than the one you picked. Pick the right account with the **✦** marker, switch accounts in Steam, or click **Launch anyway**. |
 | Launch stops because Journey is running | Close Journey and try again. The launcher never changes files while the game is open. |
 | The robe step says the robe files were changed by something else | Another mod or tool changed them. **Replace them** lets the launcher install its robe anyway (the original backup is not affected). |
+| "The game's robe files are not the original ones: another robe mod seems to be installed" | A robe mod was installed by hand before Zelauncher, so the original textures are not there to back up. Click **Keep my robe**: the launcher saves your robe, you run Steam's *Journey → Properties → Installed Files → Verify integrity of game files* once, then **Finish** adds your robe to the robe list and installs it again. |
 | I want my old save back | **Settings → Save backups → Restore**. |
 | A custom robe looks wrong in game | Choose **Original** and launch, or use **Settings → Original robe textures → Restore**. |
 | The AppImage does not start | Make sure it is allowed to run as a program (see [Linux](#linux-appimage-works-on-any-distribution)). |

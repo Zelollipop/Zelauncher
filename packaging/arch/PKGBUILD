@@ -2,9 +2,9 @@
 #
 # Builds Zelauncher 2.0 from source. By default it builds the git repository this file belongs to
 # (its committed state). To build another checkout or the published repository, set ZELAUNCHER_GIT,
-# e.g. ZELAUNCHER_GIT=git+https://github.com/Zelollipop/Zelauncher.git#tag=v2.0.0 makepkg -si
+# e.g. ZELAUNCHER_GIT=git+https://github.com/Zelollipop/Zelauncher.git#tag=v2.1.0 makepkg -si
 pkgname=zelauncher
-pkgver=2.0.0
+pkgver=2.1.0
 pkgrel=1
 pkgdesc="Launcher for Journey: start at any level, robe and scarf, with custom robes"
 arch=('x86_64')

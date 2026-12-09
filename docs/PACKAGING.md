@@ -1,12 +1,12 @@
 # Packaging
 
-Version **2.0.0** (workspace `Cargo.toml`, `src-tauri/tauri.conf.json`, `ui/package.json`).
+Version **2.1.0** (workspace `Cargo.toml`, `src-tauri/tauri.conf.json`, `ui/package.json`).
 
 | Platform | Format | Built by | Size |
 |---|---|---|---|
 | Linux (any distro, glibc ≥ 2.35) | AppImage | CI on Ubuntu 22.04, or locally | ~117 MB (bundles WebKitGTK) |
 | Arch / CachyOS | pacman package from `packaging/arch/PKGBUILD` | `makepkg` | 14.5 MB (uses the system WebKitGTK) |
-| Windows 10/11 | NSIS installer (`Zelauncher_2.0.0_x64-setup.exe`) | CI on `windows-latest` | — |
+| Windows 10/11 | NSIS installer (`Zelauncher_2.1.0_x64-setup.exe`) | CI on `windows-latest` | — |
 
 Bundled robes ship as Tauri resources (`resources/robes/` → `<resources>/robes/`, see `docs/ROBES.md`). Where Tauri
 looks for them: inside the AppImage `usr/lib/Zelauncher/robes`; a system install `/usr/lib/Zelauncher/robes`; Windows
@@ -16,7 +16,7 @@ the install folder `robes\`. Development builds running from `<repo>/target/<pro
 ## AppImage
 ```sh
 NO_STRIP=true deno run -A ui/node_modules/@tauri-apps/cli/tauri.js build --bundles appimage
-# → target/release/bundle/appimage/Zelauncher_2.0.0_amd64.AppImage
+# → target/release/bundle/appimage/Zelauncher_2.1.0_amd64.AppImage
 ```
 - Tauri downloads `linuxdeploy` and its AppImage plugin from GitHub on first use (cached in `target/release/bundle/appimage/tools`).
 - `NO_STRIP=true` is needed on Arch-based systems: the bundled `strip` cannot handle their newer ELF sections.
@@ -32,7 +32,7 @@ NO_STRIP=true deno run -A ui/node_modules/@tauri-apps/cli/tauri.js build --bundl
 ```sh
 cd packaging/arch
 makepkg -si                     # builds the committed state of this repository
-ZELAUNCHER_GIT=git+https://github.com/Zelollipop/Zelauncher.git#tag=v2.0.0 makepkg -si   # a published release
+ZELAUNCHER_GIT=git+https://github.com/Zelollipop/Zelauncher.git#tag=v2.1.0 makepkg -si   # a published release
 ```
 - Source: the repository the PKGBUILD lives in (`git+file://`), or `ZELAUNCHER_GIT`. Only committed files are built.
 - `prepare()` fetches crates (`--locked`) and the UI's npm packages (`deno install --frozen`, from `ui/deno.lock`);
