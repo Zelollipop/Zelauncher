@@ -32,8 +32,13 @@ impl RobeStore {
     /// robe can never reach a backup.
     pub fn new(builtin_dir: &Path, user_dir: &Path, protected: &Path) -> Result<RobeStore, Error> {
         std::fs::create_dir_all(user_dir).map_err(|e| Error::io(user_dir, e))?;
-        let canon = |p: &Path| p.canonicalize().unwrap_or_else(|_| p.to_path_buf());
-        let (b, u, pr) = (canon(builtin_dir), canon(user_dir), canon(protected));
+        // Resolved the same way whether or not they exist yet, so the comparison below also holds
+        // on Windows (where existing folders canonicalize to the `\\?\` form).
+        let canon = |p: &Path| {
+            safe_fs::resolve(p)
+                .ok_or_else(|| Error::Path(format!("cannot resolve {}", p.display())))
+        };
+        let (b, u, pr) = (canon(builtin_dir)?, canon(user_dir)?, canon(protected)?);
         let overlap = |x: &Path, y: &Path| x.starts_with(y) || y.starts_with(x);
         if overlap(&b, &u) || overlap(&u, &pr) || overlap(&b, &pr) {
             return Err(Error::Path(

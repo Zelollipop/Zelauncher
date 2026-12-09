@@ -122,5 +122,5 @@ Differences from the web editor:
 robes, the user's robes and a **+** tile that opens the import wizard (choose files → check them → name and icon).
 Each colour remembers its own choice. A tile's menu offers rename, change icon and delete (user robes only).
 
-**Title bar:** on Linux the native GTK title bar is replaced by a slim one drawn by the UI (move, minimise,
-maximise, close); edge resizing is handled by the windowing library. Windows keeps its native title bar.
+**Title bar:** on Linux the window is created without the native GTK title bar (`tauri.linux.conf.json`) and the
+UI draws a slim one (move, minimise, maximise, close); edge resizing is handled by the windowing library. Windows keeps its native title bar.

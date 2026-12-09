@@ -7,7 +7,7 @@ version = "2.0.0"
 edition = "2024"
 license = "GPL-3.0-only"
 authors = ["Zelollipop"]
-rust-version = "1.88"
+rust-version = "1.94"
 
 [profile.test]
 opt-level = 2

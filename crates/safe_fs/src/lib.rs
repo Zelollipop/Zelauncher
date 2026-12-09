@@ -141,6 +141,32 @@ impl std::fmt::Display for EscapeError {
 
 impl std::error::Error for EscapeError {}
 
+/// Absolute form of `path` for comparing folders, also when it does not exist yet.
+///
+/// The deepest existing ancestor is canonicalized (symlinks resolved; on Windows this gives the
+/// `\\?\` verbatim form) and the missing components are appended, with `.` and `..` resolved
+/// lexically (they cannot be symlinks, since they do not exist). Two paths resolved this way can
+/// be compared with `starts_with` whether or not they exist, which a plain `canonicalize` with a
+/// fallback cannot guarantee on Windows. Returns `None` if no ancestor can be resolved.
+pub fn resolve(path: &Path) -> Option<PathBuf> {
+    let parts: Vec<Component> = path.components().collect();
+    // Longest prefix that exists (and so can be canonicalized); the rest is applied lexically.
+    let (mut out, rest) = (1..=parts.len()).rev().find_map(|n| {
+        let prefix: PathBuf = parts[..n].iter().collect();
+        prefix.canonicalize().ok().map(|c| (c, &parts[n..]))
+    })?;
+    for c in rest {
+        match c {
+            Component::ParentDir => {
+                out.pop();
+            }
+            Component::Normal(name) => out.push(name),
+            _ => {}
+        }
+    }
+    Some(out)
+}
+
 /// Join `rel` onto `base` and prove the result lies inside `base`.
 ///
 /// `rel` must be relative and contain only normal components. The deepest existing ancestor of
@@ -177,6 +203,22 @@ pub fn contained_path(base: &Path, rel: &Path) -> Result<PathBuf, EscapeError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn resolve_compares_existing_and_missing_paths() {
+        let d = tempfile::tempdir().unwrap();
+        let root = resolve(d.path()).unwrap();
+        assert_eq!(root, d.path().canonicalize().unwrap());
+        // A missing folder resolves under its existing parent, in the same form (the Windows
+        // verbatim prefix included), so containment checks work before it is created.
+        let missing = resolve(&d.path().join("data/vanilla")).unwrap();
+        assert!(missing.starts_with(&root));
+        assert_eq!(missing, root.join("data").join("vanilla"));
+        fs::create_dir_all(d.path().join("data")).unwrap();
+        assert!(missing.starts_with(resolve(&d.path().join("data")).unwrap()));
+        // `..` in the missing part is applied, not kept.
+        assert_eq!(resolve(&d.path().join("a/../b")).unwrap(), root.join("b"));
+    }
 
     #[test]
     fn hashing() {

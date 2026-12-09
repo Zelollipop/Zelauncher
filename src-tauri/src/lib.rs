@@ -98,6 +98,9 @@ pub fn run() {
                 .or_else(|| (!dev.as_os_str().is_empty() && dev.is_dir()).then_some(dev));
             let lib = robes::RobeLib::new(&data_dir, resources).map_err(|e| e.0);
             app.manage(commands::Robes(lib));
+            // On Linux the window is created without the native title bar (`tauri.linux.conf.json`);
+            // the UI draws its own. Turning it off here as well covers window managers that
+            // restore decorations.
             if commands::CUSTOM_TITLEBAR
                 && let Some(w) = app.get_webview_window("main")
             {
