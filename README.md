@@ -46,22 +46,22 @@ Download the file for your system from the **[Releases page](../../releases/late
 
 | Your system | File to download |
 |---|---|
-| Windows 10 or 11 | `Zelauncher_2.1.0_x64-setup.exe` |
-| Linux (any distribution) | `Zelauncher_2.1.0_amd64.AppImage` |
+| Windows 10 or 11 | `Zelauncher_2.1.1_x64-setup.exe` |
+| Linux (any distribution) | `Zelauncher_2.1.1_amd64.AppImage` |
 | Arch Linux, CachyOS, Manjaro… | build it with the PKGBUILD (see below), or use the AppImage |
 
 ### Windows
-1. Download `Zelauncher_2.1.0_x64-setup.exe` and double-click it.
+1. Download `Zelauncher_2.1.1_x64-setup.exe` and double-click it.
 2. Windows may show a blue **"Windows protected your PC"** window. This appears because the launcher is made by a
    hobbyist and is not paid-signed, not because something is wrong. Click **More info**, then **Run anyway**.
 3. Follow the installer. It installs for your user only and does not need administrator rights.
 4. Start **Zelauncher 2.0** from the Start menu.
 
 ### Linux (AppImage, works on any distribution)
-1. Download `Zelauncher_2.1.0_amd64.AppImage`.
+1. Download `Zelauncher_2.1.1_amd64.AppImage`.
 2. Allow it to run: right-click the file → **Properties** → **Permissions** → tick **Allow executing file as
    program** (the wording changes a little between desktops). Or in a terminal:
-   `chmod +x Zelauncher_2.1.0_amd64.AppImage`
+   `chmod +x Zelauncher_2.1.1_amd64.AppImage`
 3. Double-click it to start.
 
 Steam installed from Flatpak or Snap is detected too.
