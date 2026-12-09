@@ -38,6 +38,8 @@ const twoRows = ref("");
 // Tells the robe selector when the tiles take more than one row, so it can make room for two.
 const emit = defineEmits<{ wraps: [boolean] }>();
 let wrapped = false;
+// Only reserve two rows when there is a second row (an empty reserved area would sit over the footer).
+const wrapsNow = ref(false);
 function onTilesScroll(scrolled = false) {
   if (scrolled === true) closeMenu();
   const el = tilesEl.value;
@@ -50,6 +52,7 @@ function onTilesScroll(scrolled = false) {
     twoRows.value = `${Math.ceil(2 * tile.offsetHeight + gap + pad)}px`;
     const last = el.lastElementChild as HTMLElement | null;
     const wraps = !!last && last.offsetTop > tile.offsetTop;
+    wrapsNow.value = wraps;
     if (wraps !== wrapped) emit("wraps", (wrapped = wraps));
   }
   more.value = { up: el.scrollTop > 1, down: el.scrollTop + el.clientHeight < el.scrollHeight - 1 };
@@ -173,7 +176,7 @@ function tooltip(r: RobeView) {
       ref="tilesEl"
       class="tiles"
       :class="{ moreUp: more.up, moreDown: more.down }"
-      :style="twoRows ? { minHeight: twoRows } : {}"
+      :style="twoRows && wrapsNow ? { minHeight: twoRows } : {}"
       role="listbox"
       aria-label="Robe textures"
       @scroll="onTilesScroll(true)"

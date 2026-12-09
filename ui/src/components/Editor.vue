@@ -138,7 +138,10 @@ async function exportSave() {
   align-items: center;
 }
 
+/* Above the views, so nothing of theirs (a tile list, the cloth's canvas) can take the buttons' clicks. */
 .footer {
+  position: relative;
+  z-index: 2;
   width: 100%;
   display: flex;
   flex-direction: column;

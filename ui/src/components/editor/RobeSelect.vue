@@ -27,7 +27,13 @@ function fit() {
   }
   const vh = window.innerHeight / 100;
   const current = clothH.value ?? 20 * vh;
-  const used = gridEl.getBoundingClientRect().bottom - title.getBoundingClientRect().top;
+  // Height the page needs with the tiles cut to their two reserved rows (the rest scrolls).
+  const tiles = gridEl.querySelector<HTMLElement>(".tiles");
+  const g = gridEl.getBoundingClientRect();
+  const t = tiles?.getBoundingClientRect();
+  const twoRows = tiles ? Math.min(tiles.scrollHeight, parseFloat(getComputedStyle(tiles).minHeight) || tiles.scrollHeight) : 0;
+  const gridNeeds = t ? t.top - g.top + twoRows + (g.bottom - t.bottom) : g.height;
+  const used = g.top + gridNeeds - title.getBoundingClientRect().top;
   const next = Math.floor(Math.max(14 * vh, Math.min(20 * vh, current + content.clientHeight - used)));
   // Settles in a step or two (the arrows set a floor on the row's height).
   if (clothH.value === null || Math.abs(next - current) >= 1) {
