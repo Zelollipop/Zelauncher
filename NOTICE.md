@@ -12,7 +12,7 @@ Zelauncher_v2 by **Zelollipop** — GPL-3.0 (see `LICENSE`).
 
 ## Original launcher
 - **Zelauncher** by Zelollipop (MIT) — the save used to derive the clean template.
-- **Sleepymothhh** — the hand-drawn level and robe tier icons of the original Zelauncher, reused on the editor overview.
+- **Sleepymothhh** — the hand-drawn level and robe tier icons of the original Zelauncher, reused on the editor overview; the Pink Desert icon is also the app icon (`src-tauri/icons/`).
 
 ## Robes (bundled, `resources/robes/`)
 Community robe mods shared freely by their authors; shipped with credit and without other licence terms.

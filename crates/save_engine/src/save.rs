@@ -117,7 +117,9 @@ pub fn patch(buf: &mut [u8], cfg: &SaveConfig, mode: PatchMode) -> Result<(), Sa
 /// [`PatchMode::Full`] the lifetime symbol counter (`0x20`) is then advanced by the symbols
 /// collected on the way to `cfg.level`, exactly as in real saves (25, 28, 32, 35, 39, 43 on a
 /// first journey). Its parity decides the scarf maximum, see [`crate::max_scarf_at_level_start`].
-/// [`patch`] never does this: an existing save already has its own counter.
+/// The completed-journeys counter (`0x4C`) is set to match the robe tier ([`journeys_for`]), so
+/// the chosen tier survives a return to chapter select.
+/// [`patch`] never does either: an existing save already has its own counters.
 pub fn generate_with(
     template: &[u8],
     cfg: &SaveConfig,
@@ -128,8 +130,17 @@ pub fn generate_with(
     if mode == PatchMode::Full {
         let count = lifetime_symbols_for(template, cfg.level);
         buf[o::SYMBOL_AMOUNT..o::SYMBOL_AMOUNT + 4].copy_from_slice(&count.to_le_bytes());
+        let journeys = journeys_for(cfg.robe);
+        buf[o::JOURNEY_AMOUNT..o::JOURNEY_AMOUNT + 4].copy_from_slice(&journeys.to_le_bytes());
     }
     Ok(buf)
+}
+
+/// Completed journeys that go with a robe tier: the game rebuilds the robe from this counter
+/// (tier = journeys + 1, at most 4) whenever the player returns to chapter select. Real saves:
+/// a fresh first journey holds 0, tiers 2/3/4 hold 1/2/3, for red and white alike.
+pub fn journeys_for(robe: Robe) -> u32 {
+    u32::from(robe.tier()) - 1
 }
 
 fn lifetime_symbols_for(template: &[u8], level: Level) -> u32 {

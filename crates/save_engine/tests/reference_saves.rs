@@ -4,7 +4,7 @@
 mod common;
 
 use common::references_dir;
-use save_engine::{PatchMode, SaveError, offsets as o, parse, patch, validate};
+use save_engine::{PatchMode, SaveError, journeys_for, offsets as o, parse, patch, validate};
 use std::path::{Path, PathBuf};
 
 fn zelauncher_saves() -> Option<Vec<(String, Vec<u8>)>> {
@@ -182,6 +182,22 @@ fn generated_symbol_counter_matches_real_first_journey() {
             "{name}"
         );
         assert_eq!(generated.max_scarf(), real.max_scarf(), "{name}");
+    }
+}
+
+/// Real saves tie the robe tier to the completed-journeys counter, and the engine writes the same.
+/// (`red/tier_1` saves are excluded: v1 made them by editing a tier 2 save's robe byte.)
+#[test]
+fn journeys_counter_matches_robe_tier_like_real_saves() {
+    let Some(saves) = zelauncher_saves() else {
+        return;
+    };
+    for (name, bytes) in saves.iter().filter(|(n, _)| !n.starts_with("red/tier_1/")) {
+        let real = parse(bytes).unwrap();
+        let robe = real.config().unwrap().robe;
+        assert_eq!(u32::from(real.journeys), journeys_for(robe), "{name}");
+        let generated = parse(&save_engine::generate(&real.config().unwrap())).unwrap();
+        assert_eq!(generated.journeys, real.journeys, "{name}");
     }
 }
 

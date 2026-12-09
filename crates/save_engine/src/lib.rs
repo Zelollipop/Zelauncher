@@ -21,8 +21,8 @@ mod scarf;
 
 pub use fields::{Level, Robe, RobeColor, Scarf, Symbol, ValueError};
 pub use save::{
-    PatchMode, SaveConfig, SaveError, SaveInfo, generate, generate_with, max_scarf, parse, patch,
-    template, validate,
+    PatchMode, SaveConfig, SaveError, SaveInfo, generate, generate_with, journeys_for, max_scarf,
+    parse, patch, template, validate,
 };
 pub use scarf::{RED_EVEN, RED_ODD, WHITE_BONUS, max_scarf_at_level_start};
 

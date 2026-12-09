@@ -203,7 +203,7 @@ Zelauncher 2.0 is made by **Zelollipop**, and would not exist without:
     World* backgrounds.
 
   Thank you, arckoor!
-- **Sleepymothhh**, for the hand-drawn level and robe icons of the original Zelauncher, shown on the overview blocks.
+- **Sleepymothhh**, for the hand-drawn level and robe icons of the original Zelauncher, shown on the overview blocks; the Pink Desert one is also the app icon.
 - **Coldknife2** (the original JourneySaveParser), **zackmichaels5** (Journey-Save-Editor), **nathanj** (scarf length
   tables), and JourneySaveParserHtml contributors **Peksa, Banj, Lovely Flight, Paleologos and aravshetikolava**.
 - Included robes: **Zelo Nebula** by **Alastor** and **Zelo Pink** by **Purplemist4**, both re-edited by

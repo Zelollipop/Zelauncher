@@ -10,8 +10,9 @@ use save_engine::{
 use sha2::{Digest, Sha256};
 
 /// Offsets `Full` mode may write in addition to Arckoor's four.
-const FULL_ONLY: [usize; 4] = [
+const FULL_ONLY: [usize; 5] = [
     o::FURTHEST_LEVEL,
+    o::JOURNEY_AMOUNT,
     o::SCARF_MIRROR_A,
     o::SCARF_MIRROR_B,
     o::SYMBOL_AMOUNT,
@@ -68,6 +69,7 @@ fn every_combination_is_valid_round_trips_and_only_touches_known_fields() {
         let expected = base + u32::from(cfg.level.symbols_since_broken_bridge());
         assert_eq!(info.symbol_amount_full, expected);
         assert_eq!(info.max_scarf(), Some(cfg.max_scarf()));
+        assert_eq!(u32::from(info.journeys), u32::from(cfg.robe.tier()) - 1);
         assert_eq!(cfg.scarf_is_reachable(), cfg.scarf <= cfg.max_scarf());
 
         // Full == Arckoor except at the three documented mirror offsets.

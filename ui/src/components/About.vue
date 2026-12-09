@@ -31,7 +31,7 @@ onMounted(async () => (info.value = await api.appInfo()));
       </p>
       <p class="small">
         Level and robe icons hand-drawn by <strong>Sleepymothhh</strong> for the original <strong>Zelauncher</strong> by
-        Zelollipop, which this launcher succeeds.
+        Zelollipop, which this launcher succeeds. The app icon is the Pink Desert one.
       </p>
       <p class="small muted">Journey is © thatgamecompany / Annapurna Interactive. Unofficial, not affiliated.</p>
     </section>

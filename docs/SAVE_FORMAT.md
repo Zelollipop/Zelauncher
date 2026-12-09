@@ -26,7 +26,7 @@ Format research credit: **Arckoor** ([JourneySaveParserHtml](https://github.com/
 | `0x29` | u8 | Snow mural bitmask (2 bits) | | — |
 | `0x2C` | 8×u16 | A date/time record (year, month, …) | not personal | — |
 | `0x40` | u64 | Last played (Windows FILETIME) | | — |
-| `0x4C` | u32 | Completed journeys | | — |
+| `0x4C` | u32 | Completed journeys | the game rebuilds the robe tier from it at chapter select (tier = journeys + 1, max 4) | Full mode (generate only) |
 | `0x54 + 0x158·i` | u32 | Glyph-collected bitmask, level i (0–5) | 3 or 4 bits | — |
 | `0x58 + 0x158·i` … | f32 | Per-level statistics | | — |
 | `0x11C8 + 0x3C·i` | 0x3C | Current-journey companion i (name, f32, symbol @ +0x38) | i < 8 | scrubbed |
@@ -50,8 +50,10 @@ save at the start of Broken Bridge, journey 1, all 21 glyphs + all murals collec
 - **`Full`** (default) — Arckoor's writes plus `0x14 = 0x19A0 = scarf` and
   `0x04 = max(current, min(level, 6))`, matching what real game saves look like on a first journey.
   When generating from the template it also advances `0x20` by the symbols collected on the way
-  (BB 3, PD 4, SC 3, UG 4, Tower 4), reproducing the real counters 25, 28, 32, 35, 39, 43.
-  `patch()` on an existing save never touches `0x20` or any companion data.
+  (BB 3, PD 4, SC 3, UG 4, Tower 4), reproducing the real counters 25, 28, 32, 35, 39, 43,
+  and sets `0x4C` to the robe tier − 1, as in real saves, so the chosen tier survives a return
+  to chapter select (with `Arckoor` the template's 1 stays, which the game turns into tier 2).
+  `patch()` on an existing save never touches `0x20`, `0x4C` or any companion data.
 
 ## Maximum scarf at level start
 Not every scarf length is possible when entering a level: the scarf only grows from the symbols of
