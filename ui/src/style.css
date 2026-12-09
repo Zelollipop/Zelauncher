@@ -32,11 +32,6 @@
   src: url(./assets/arckoor/fonts/EyeglassCondensedBold.ttf);
 }
 
-@font-face {
-  font-family: Glyphs;
-  src: url(./assets/arckoor/fonts/glyphsFont.ttf);
-}
-
 body {
   background: #bd9973;
   background-repeat: no-repeat;
@@ -72,7 +67,6 @@ body {
 }
 
 .glyphDisplay {
-  font-family: "Glyphs", sans-serif;
   margin: 10px;
 }
 

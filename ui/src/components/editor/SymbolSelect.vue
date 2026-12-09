@@ -1,10 +1,11 @@
 <script setup lang="ts">
-// Port of arckoor's editor/SymbolSelect.vue (glyph font, random symbol with a 0.3 s fade).
+// Port of arckoor's editor/SymbolSelect.vue (the glyph-font symbol, random symbol with a 0.3 s fade).
 import { ref } from "vue";
 import { store, setSymbol } from "../../store";
 import { randomInt, wrap } from "../../util";
 import { theme } from "../../theme";
 import EditorLayout from "./Layout.vue";
+import WayfarerSymbol from "../WayfarerSymbol.vue";
 
 const emit = defineEmits<{ returnToOverview: [] }>();
 const fading = ref(false);
@@ -31,7 +32,7 @@ function randomSymbol() {
   <EditorLayout @left-arrow="changeSymbol(0)" @right-arrow="changeSymbol(1)">
     <template #innerEditorContent>
       <div class="glyphDisplay bigGlyph" :class="{ fade: fading }">
-        {{ String.fromCharCode(0xf101 + store.save.symbol) }}
+        <WayfarerSymbol :symbol="store.save.symbol" />
       </div>
     </template>
   </EditorLayout>

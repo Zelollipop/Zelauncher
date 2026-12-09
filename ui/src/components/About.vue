@@ -25,7 +25,7 @@ onMounted(async () => (info.value = await api.appInfo()));
         aravshetikolava.
       </p>
       <p class="small">
-        Fonts: Eyeglass Condensed Bold (via fontsgeek.com) and the Journey glyph font, as used by JourneySaveParserHtml.
+        Fonts: Eyeglass Condensed Bold (via fontsgeek.com) and the wayfarer symbols of the Journey glyph font, as used by JourneySaveParserHtml.
         Robe cloth animation: curtains.js (Martin Laxenaire, MIT) and simplex noise by Ashima Arts / Stefan Gustavson
         (MIT).
       </p>

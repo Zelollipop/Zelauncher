@@ -6,6 +6,7 @@ import { theme } from "../../theme";
 import { store, levelName, activeRobe } from "../../store";
 import { robeInfo } from "../../api";
 import { levelArt, levelIcons, robeIcons } from "../../images";
+import WayfarerSymbol from "../WayfarerSymbol.vue";
 
 const emit = defineEmits<{ enable: [i: number] }>();
 
@@ -17,7 +18,6 @@ const robeText = computed(() => {
   const base = `${r.color === "red" ? "Red" : "White"} Robe, Tier ${r.tier}`;
   return custom.value ? `${base} · ${custom.value.name}` : base;
 });
-const glyph = computed(() => String.fromCharCode(0xf101 + store.save.symbol));
 </script>
 
 <template>
@@ -48,7 +48,7 @@ const glyph = computed(() => String.fromCharCode(0xf101 + store.save.symbol));
     </div>
 
     <div :class="theme.background + ' block cursorPointer'" @click="emit('enable', 3)">
-      <div class="value glyphDisplay">{{ glyph }}</div>
+      <div class="value glyphDisplay"><WayfarerSymbol :symbol="store.save.symbol" /></div>
       <span class="label">Symbol Select</span>
     </div>
   </div>
