@@ -6,7 +6,7 @@ Zelauncher 2.0 is a small launcher for *Journey* (2012, Steam) on **Windows** an
 and tier, a scarf length and a wayfarer symbol, press **Launch**, and the game starts with that save. It can also
 dress your traveller in custom robes, and always keeps a way back to the game's original robe.
 
-It is the successor of the original [Zelauncher](https://github.com/Zelollipop/Zelauncher). Instead of shipping a
+It is the successor of the original [Zelauncher](https://github.com/Zelollipop/Zelauncher/releases#release-v1.2). Instead of shipping a
 pre-made save for every combination, it builds the exact save you ask for. Its look and save editor come from
 **arckoor**'s [JourneySaveParserHtml](https://github.com/arckoor/JourneySaveParserHtml) (see [Credits](#credits)).
 
