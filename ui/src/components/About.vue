@@ -20,7 +20,7 @@ onMounted(async () => (info.value = await api.appInfo()));
         <span class="mono">SAVE.BIN</span> format research this launcher is built on (GPL-3.0).
       </p>
       <p class="small">
-        Also from that project: <strong>Coldknife2</strong> (original parser), <strong>zackmichaels5</strong>
+        Also from that project: <strong>Coldknife2</strong> (original parser), <strong>Eli-Par</strong>
         (Journey-Save-Editor), <strong>nathanj</strong> (scarf length tables), Peksa, Banj, Lovely Flight, Paleologos,
         aravshetikolava.
       </p>

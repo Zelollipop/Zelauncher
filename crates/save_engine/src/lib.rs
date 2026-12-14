@@ -5,7 +5,7 @@
 //! The field offsets, value ranges and write semantics are ported from Arckoor's
 //! [JourneySaveParserHtml](https://github.com/arckoor/JourneySaveParserHtml) editor
 //! (`app/utils/offsets.ts`, `app/utils/dataManager.ts`, `app/components/editor/*`), itself
-//! building on Coldknife2's parser and zackmichaels5's Journey-Save-Editor. All credit for the
+//! building on Coldknife2's parser and Eli-Par's Journey-Save-Editor. All credit for the
 //! format research goes to them. See `docs/SAVE_FORMAT.md` for the full layout.
 //!
 //! A save is produced by taking a clean, scrubbed template (a real game-produced save with all

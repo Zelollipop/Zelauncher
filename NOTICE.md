@@ -6,7 +6,7 @@ Zelauncher_v2 by **Zelollipop** — GPL-3.0 (see `LICENSE`).
 - **arckoor** — [JourneySaveParserHtml](https://github.com/arckoor/JourneySaveParserHtml) (GPL-3.0): `SAVE.BIN`
   offsets and editor logic ported to `crates/save_engine`; editor UI, styling, animations and assets ported to `ui/`.
 - **Coldknife2** — original JourneySaveParserHtml.
-- **zackmichaels5** — Journey-Save-Editor (offsets the editor drew from).
+- **Eli-Par** — Journey-Save-Editor (offsets the editor drew from).
 - **nathanj** — scarf-length recommendation tables.
 - Further JourneySaveParserHtml contributors: Peksa, Banj, Lovely Flight, Paleologos, aravshetikolava.
 

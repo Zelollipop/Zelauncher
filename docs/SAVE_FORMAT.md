@@ -1,7 +1,7 @@
 # SAVE.BIN format (Journey, PC/Steam)
 
 Format research credit: **Arckoor** ([JourneySaveParserHtml](https://github.com/arckoor/JourneySaveParserHtml)),
-**Coldknife2** (original parser) and **zackmichaels5** (Journey-Save-Editor). Implementation: `crates/save_engine`.
+**Coldknife2** (original parser) and **Eli-Par** (Journey-Save-Editor). Implementation: `crates/save_engine`.
 
 ## General
 - Exactly **32 768 bytes** (`0x8000`), **little-endian**, fields in 4-byte-aligned `u32` slots.
