@@ -190,7 +190,6 @@ Where the launcher keeps its files (also shown in **About**):
 | The robe step says the robe files were changed by something else | Another mod or tool changed them. **Replace them** lets the launcher install its robe anyway (the original backup is not affected). |
 | "The game's robe files are not the original ones: another robe mod seems to be installed" | A robe mod was installed by hand before Zelauncher, so the original textures are not there to back up. Click **Keep my robe**: the launcher saves your robe, you run Steam's *Journey → Properties → Installed Files → Verify integrity of game files* once, then **Finish** adds your robe to the robe list and installs it again. |
 | I want my old save back | **Settings → Save backups → Restore**. |
-| A custom robe looks wrong in game | Choose **Original** and launch, or use **Settings → Original robe textures → Restore**. |
 | The AppImage does not start | Make sure it is allowed to run as a program (see [Linux](#linux-appimage-works-on-any-distribution)). |
 
 Still stuck, or have an idea? Tag **Zelollipop** in the [Journey community Discord](https://discord.gg/Dbgr6EurFb).
